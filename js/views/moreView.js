@@ -145,10 +145,16 @@ window.FloripaVelo.Views.More = {
 
     const newDest = {
       id: window.FloripaVelo.Utils.uid(),
+      presetId: preset.id,
       nome: preset.nome,
       lat: preset.lat,
       lng: preset.lng,
-      ref: preset.ref
+      ref: preset.ref,
+      infra: preset.infra,
+      movimento: preset.movimento,
+      iluminada: preset.iluminada,
+      notaNoite: preset.notaNoite,
+      notaDomingo: preset.notaDomingo
     };
 
     window.FloripaVelo.State.destinations.push(newDest);

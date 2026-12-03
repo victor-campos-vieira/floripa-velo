@@ -45,13 +45,17 @@ window.FloripaVelo.Config = {
     {
       id: 'preset_bm_norte',
       nome: 'Beira-Mar Norte (Trapiche / Koxixo\'s)',
-      lat: -27.5852,
-      lng: -48.5480,
-      ref: 'Avenida Beira-Mar Norte, Centro',
+      lat: -27.5850,
+      lng: -48.5300,
+      ref: 'Avenida Beira-Mar Norte, Centro / Agronômica',
       desc: '100% plano, ciclovia contínua, ampla e segura. O melhor lugar para começar.',
       dificuldade: 'Iniciante (Plano)',
       infra: '100% Ciclovia segregada',
-      movimento: 'Vazia das 06h às 08h · Muito movimentada após as 09h aos domingos'
+      movimento: 'Vazia das 06h às 08h · Cheia após 09h aos domingos',
+      iluminada: true,
+      corredorSeguro: true,
+      notaNoite: 'Bem iluminada e movimentada até 21h30',
+      notaDomingo: 'Domingos 09h–12h: muita criança e pedestre na ciclovia'
     },
     {
       id: 'preset_ponte_hercilio',
@@ -62,7 +66,11 @@ window.FloripaVelo.Config = {
       desc: 'Visual incrível, ciclovia na ponte. Atenção ao vento na travessia e pedestres.',
       dificuldade: 'Iniciante (Leve)',
       infra: 'Ciclovia + Passarela',
-      movimento: 'Movimentada com pedestres nos fins de semana'
+      movimento: 'Movimentada com pedestres nos fins de semana',
+      iluminada: true,
+      corredorSeguro: true,
+      notaNoite: 'Ponte iluminada · cuidado com vento encanado no vão central',
+      notaDomingo: 'Bastante pedestre tirando foto na passarela'
     },
     {
       id: 'preset_bm_continental',
@@ -73,18 +81,26 @@ window.FloripaVelo.Config = {
       desc: 'Ciclovia larga, asfalto liso, plano e menos muvuca nos dias de semana.',
       dificuldade: 'Iniciante (Plano)',
       infra: '100% Ciclovia segregada',
-      movimento: 'Tranquila quase sempre · Movimentada fins de tarde'
+      movimento: 'Tranquila quase sempre · Movimento moderado no fim de tarde',
+      iluminada: true,
+      corredorSeguro: true,
+      notaNoite: 'Orla bem iluminada e plana · ótima opção noturna',
+      notaDomingo: 'Bem mais tranquila que a Beira-Mar Norte aos domingos'
     },
     {
       id: 'preset_via_expressa_sul',
-      nome: 'Ciclovia do Aeroporto (Via Expressa Sul / Carianos)',
+      nome: 'Via Expressa Sul / Aeroporto (Boulevard 14/32)',
       lat: -27.6680,
       lng: -48.5440,
-      ref: 'Rodovia Gov. Aderbal Ramos da Silva / Aeroporto Floripa',
-      desc: 'Ciclovia retilínea de longa extensão. Excelente para rodagem, mas venta bastante.',
+      ref: 'Via Expressa Sul / Carianos / Aeroporto Floripa',
+      desc: 'Retão plano de longa extensão. Excelente para ritmo, mas descampado ao vento.',
       dificuldade: 'Moderado (Exposto ao vento)',
-      infra: '100% Ciclovia contínua',
-      movimento: 'Livre e rápida · Pouquíssimos pedestres'
+      infra: 'Ciclovia + Ciclofaixa',
+      movimento: 'Livre e rápida · Pouquíssimos pedestres',
+      iluminada: false,
+      corredorSeguro: true,
+      notaNoite: 'Trechos menos iluminados e isolados · evite sozinho à noite',
+      notaDomingo: 'Livre de pedestres mesmo no domingo de manhã'
     },
     {
       id: 'preset_santo_antonio',
@@ -95,7 +111,10 @@ window.FloripaVelo.Config = {
       desc: 'Trecho gastronômico e pôr do sol clássico. Asfalto compartilhado com carros em partes.',
       dificuldade: 'Moderado (Tráfego)',
       infra: 'Ciclofaixa + Tráfego misto',
-      movimento: 'Evite fins de semana à tarde (fila de carros)'
+      movimento: 'Evite fins de semana à tarde (fila de carros)',
+      iluminada: false,
+      corredorSeguro: false,
+      notaNoite: 'Tráfego compartilhado com pouca iluminação · prefira de dia'
     },
     {
       id: 'preset_campeche',
@@ -106,7 +125,10 @@ window.FloripaVelo.Config = {
       desc: 'Acesso pelo Sul. Cuidado com o retorno se bater o Vento Sul!',
       dificuldade: 'Moderado / Longo',
       infra: 'Trecho rodoviário parcial',
-      movimento: 'Tráfego intenso de carros em horário de pico'
+      movimento: 'Tráfego intenso de carros em horário de pico',
+      iluminada: false,
+      corredorSeguro: false,
+      notaNoite: 'Trecho rodoviário escuro · evite à noite'
     },
     {
       id: 'preset_lagoa',
@@ -117,11 +139,67 @@ window.FloripaVelo.Config = {
       desc: 'Alerta de morro! Subir o Morro da Lagoa exige marcha muito leve ou empurrar a bike.',
       dificuldade: 'Difícil (Subida forte)',
       infra: 'Atenção: Rodovia sem ciclovia',
-      movimento: 'Trânsito pesado de veículos e curvas cegas'
+      movimento: 'Trânsito pesado de veículos e curvas cegas',
+      iluminada: false,
+      corredorSeguro: false,
+      notaNoite: 'Morro sem ciclovia e curvas cegas · perigoso à noite'
     }
   ],
 
-  // Planos de Ação Prontos para Iniciantes em Floripa
+  // Traduz direção e força do vento para a geografia prática de Florianópolis
+  getFloripaWindStrategy(windSpeed, windDirDeg, context = {}) {
+    const dirName = window.FloripaVelo.Utils.getWindDirectionName(windDirDeg);
+    const { isNight = false, isSundayMorning = false } = context;
+
+    if (windSpeed < 8) {
+      if (isNight) {
+        return {
+          headline: 'Vento fraco.<br>Foque em <b>orla iluminada</b>.',
+          detail: 'Sem vento relevante agora. Para pedalar à noite com segurança, prefira Beira-Mar Norte ou Beira-Mar Continental.'
+        };
+      }
+      if (isSundayMorning) {
+        return {
+          headline: 'Vento fraco.<br>Fuja da <b>muvuca</b>.',
+          detail: 'Clima livre para qualquer direção. Como é domingo de manhã, a Beira-Mar Continental e a Via Expressa Sul ficam bem mais livres que a Beira-Mar Norte.'
+        };
+      }
+      return {
+        headline: 'Vento fraco.<br>Vá para <b>qualquer lado</b>.',
+        detail: `Apenas ${windSpeed} km/h agora: escolha pelo tempo disponível e pela segurança da ciclovia.`
+      };
+    }
+
+    // Vento relevante (>= 8 km/h): traduz para corredores reais da Ilha
+    const norm = ((windDirDeg % 360) + 360) % 360;
+    let corridorHint = '';
+
+    if (norm >= 337.5 || norm < 67.5) {
+      // Norte / Nordeste (clássico Nordestão em Floripa)
+      corridorHint = isNight
+        ? 'Comece na Beira-Mar Norte sentido Koxixo\'s/Titri (contra o vento) e volte fácil para o Centro/Trapiche.'
+        : 'Nordeste/Norte favorece sair sentido Koxixo\'s, Agronômica ou Norte da Ilha na ida para voltar empurrado.';
+    } else if (norm >= 67.5 && norm < 135) {
+      // Leste / Sudeste
+      corridorHint = 'Vento entrando do Leste: na Beira-Mar Norte pega levemente de lado/frente sentido Agronômica; na Ponte Hercílio Luz, segure firme o guidão.';
+    } else if (norm >= 135 && norm < 225) {
+      // Sul / Sudoeste (clássico Vento Sul em Floripa)
+      corridorHint = isNight
+        ? 'Vento Sul forte esfria rápido. Fique na Beira-Mar Norte (indo sentido Centro/Ponte na ida) e use corta-vento.'
+        : 'Vento Sul favorece sair sentido Via Expressa Sul / Aeroporto na ida (contra o vento descansado) e voltar voando para o Centro.';
+    } else {
+      // Oeste / Noroeste
+      corridorHint = 'Vento de Oeste favorece cruzar a Ponte Hercílio Luz rumo à Beira-Mar Continental na ida e voltar para a Ilha com o vento nas costas.';
+    }
+
+    const strongWarning = windSpeed >= 24 ? ' Vento forte: encurte o trajeto e evite pontes expostas.' : '';
+
+    return {
+      headline: `Ida rumo ao <b>${dirName}</b>.<br>Volta com vento a favor.`,
+      detail: `${corridorHint}${strongWarning}`
+    };
+  },
+
   // Planos de Ação e Rotas Detalhadas em Floripa
   PLANOS_ROTAS_FLORIPA: [
     {

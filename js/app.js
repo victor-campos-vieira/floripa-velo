@@ -58,8 +58,9 @@ window.FloripaVelo.App = {
 
   // Auto-Refresh Inteligente ao Retomar o App (sem precisar matar ou reiniciar no iOS)
   initAutoRefresh() {
-    this.lastFetchTime = Date.now();
-    this.lastFetchHour = new Date().getHours();
+    const cachedT = window.FloripaVelo.State.weatherCache && window.FloripaVelo.State.weatherCache.t;
+    this.lastFetchTime = cachedT || Date.now();
+    this.lastFetchHour = cachedT ? new Date(cachedT).getHours() : new Date().getHours();
 
     const checkAndRefresh = () => {
       const now = Date.now();
@@ -93,6 +94,7 @@ window.FloripaVelo.App = {
     const ptrText = window.FloripaVelo.Utils.$('#ptr-text');
     if (!indicator || !ptrText) return;
 
+    let startX = 0;
     let startY = 0;
     let currentY = 0;
     let pulling = false;
@@ -103,9 +105,14 @@ window.FloripaVelo.App = {
     document.addEventListener('touchstart', e => {
       const view = getActiveView();
       if (!view || this.isRefreshing) return;
+      if (e.target && e.target.closest && e.target.closest('.chart')) {
+        pulling = false;
+        return;
+      }
 
       // Só inicia o gesto se o scroll estiver colado no topo absoluto
       if (view.scrollTop <= 2) {
+        startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         currentY = startY;
         pulling = true;
@@ -124,8 +131,17 @@ window.FloripaVelo.App = {
         return;
       }
 
+      const deltaX = Math.abs(e.touches[0].clientX - startX);
       currentY = e.touches[0].clientY;
       const deltaY = currentY - startY;
+
+      // Ignora gestos horizontais
+      if (deltaX > Math.abs(deltaY) && deltaX > 10) {
+        pulling = false;
+        indicator.style.transform = '';
+        indicator.classList.remove('pulling');
+        return;
+      }
 
       if (deltaY > 0) {
         // Aplica resistência física progressiva ao arrasto

@@ -54,26 +54,53 @@ window.FloripaVelo.State = (() => {
     ...item
   }));
 
-  // Se destinos estiver vazio e já houver configuração, pré-carrega os 2 primeiros presets de Floripa
+  // Enriquecer destinos salvos antigos com metadados atualizados dos presets (infra, movimento, iluminação)
+  const presetsList = window.FloripaVelo.Config.PRESET_DESTINATIONS || [];
+  const enrichFromPreset = dest => {
+    const match = presetsList.find(p =>
+      (dest.presetId && p.id === dest.presetId) ||
+      (dest.nome && p.nome.toLowerCase().includes(dest.nome.split('(')[0].trim().toLowerCase())) ||
+      (Math.abs((dest.lat || 0) - p.lat) < 0.015 && Math.abs((dest.lng || 0) - p.lng) < 0.015)
+    );
+    if (!match) return dest;
+    return {
+      ...dest,
+      presetId: dest.presetId || match.id,
+      infra: dest.infra || match.infra,
+      movimento: dest.movimento || match.movimento,
+      iluminada: dest.iluminada !== undefined ? dest.iluminada : match.iluminada,
+      notaNoite: dest.notaNoite || match.notaNoite,
+      notaDomingo: dest.notaDomingo || match.notaDomingo
+    };
+  };
+
+  // Se destinos estiver vazio e já houver configuração, pré-carrega os 4 corredores seguros de Floripa
   if (destinations.length === 0 && config) {
-    const presets = window.FloripaVelo.Config.PRESET_DESTINATIONS;
-    destinations = [
-      {
+    destinations = presetsList
+      .filter(p => p.corredorSeguro)
+      .map(p => ({
         id: window.FloripaVelo.Utils.uid(),
-        nome: presets[0].nome,
-        lat: presets[0].lat,
-        lng: presets[0].lng,
-        ref: presets[0].ref
-      },
-      {
-        id: window.FloripaVelo.Utils.uid(),
-        nome: presets[1].nome,
-        lat: presets[1].lat,
-        lng: presets[1].lng,
-        ref: presets[1].ref
-      }
-    ];
+        presetId: p.id,
+        nome: p.nome,
+        lat: p.lat,
+        lng: p.lng,
+        ref: p.ref,
+        infra: p.infra,
+        movimento: p.movimento,
+        iluminada: p.iluminada,
+        notaNoite: p.notaNoite,
+        notaDomingo: p.notaDomingo
+      }));
+  } else if (destinations.length > 0) {
+    destinations = destinations.map(enrichFromPreset);
   }
+
+  // Carrega cache do clima existente para abertura instantânea
+  const weatherCache = loadItem(STORAGE_KEYS.WEATHER, null);
+  const initialWeather = (weatherCache && weatherCache.d && config &&
+    weatherCache.k === (config.lat.toFixed(2) + config.lng.toFixed(2)))
+    ? weatherCache.d
+    : null;
 
   // Objeto de estado reativo
   const state = {
@@ -82,7 +109,8 @@ window.FloripaVelo.State = (() => {
     destinations,
     schedule,
     bike,
-    weather: null,
+    weather: initialWeather,
+    weatherCache,
     checklist,
 
     // Salvar todo o estado no localStorage

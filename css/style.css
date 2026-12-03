@@ -367,6 +367,10 @@ h1 b {
 }
 
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
   border: 2px solid var(--ink);
   background: #FFF;
   color: var(--ink);
@@ -377,6 +381,7 @@ h1 b {
   text-transform: uppercase;
   cursor: pointer;
   touch-action: manipulation;
+  text-decoration: none;
 }
 
 .btn.p {
@@ -389,21 +394,15 @@ h1 b {
   color: var(--volt);
 }
 
-.btn.wa {
-  background: #25D366;
-  color: #0B0B0B;
-  border-color: #0B0B0B;
-  font-weight: 800;
-  text-align: center;
-}
-
 .btn.sm {
   padding: 5px 8px;
   font-size: 10px;
 }
 
 .full {
+  display: flex;
   width: 100%;
+  box-sizing: border-box;
   padding: 14px;
   font-size: 12px;
 }
@@ -833,4 +832,519 @@ input.sm {
   border-radius: 2px;
   margin-top: 5px;
 }
+
+/* ==========================================================================
+   VEREDITO COM MOTIVO EXPLÍCITO & COCKPIT 2x2
+   ========================================================================== */
+.ver-reason {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  font: 600 13px var(--fam);
+  line-height: 1.35;
+  background: #1C1C1C;
+  border-left: 4px solid var(--volt);
+  color: #F4F1EA;
+}
+
+.ver-reason.ok {
+  border-left-color: var(--ac);
+}
+
+.ver-reason.ruim {
+  border-left-color: #FFF;
+  background: #2A1612;
+  color: #FFF;
+}
+
+.cond-grid-4 {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.cond-unit {
+  font: 700 11px var(--mono);
+  color: #A8A8A0;
+}
+
+/* ==========================================================================
+   ABAS DE FILTRO (GERAL / VENTO / CHUVA / TEMP)
+   ========================================================================== */
+.filter-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin: 6px 0 8px;
+  background: #E4E0D6;
+  padding: 3px;
+  border-radius: 4px;
+  border: 1.5px solid var(--ink);
+}
+
+.filter-tab {
+  background: transparent;
+  border: 0;
+  border-radius: 2px;
+  padding: 7px 4px;
+  font: 700 10px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.filter-tab.on {
+  background: var(--ink);
+  color: var(--volt);
+}
+
+/* ==========================================================================
+   GRÁFICO 24H INTERATIVO & INSPETOR DE HORÁRIO
+   ========================================================================== */
+.chart-interactive {
+  height: 146px;
+  gap: 4px;
+  padding: 6px 2px 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chart-interactive .bar1 {
+  width: 34px;
+  padding: 4px 2px 3px;
+  border: 1.5px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--ink);
+  touch-action: manipulation;
+  gap: 2px;
+}
+
+.chart-interactive .bar1.selected {
+  border-color: var(--ink);
+  background: #F4F1EA;
+}
+
+.bar-val {
+  font: 700 10.5px var(--mono) !important;
+  color: var(--ink) !important;
+  line-height: 1;
+}
+
+.bar-code {
+  font: 700 8px var(--mono) !important;
+  color: var(--mut) !important;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  min-height: 9px;
+}
+
+.bar1.ok .bar-code { color: var(--ac) !important; }
+.bar1.ruim .bar-code { color: var(--ink) !important; }
+
+.bar-hr {
+  font: 600 9px var(--mono) !important;
+  color: var(--mut) !important;
+  padding: 1px 3px;
+  border-radius: 2px;
+  margin-top: 2px;
+}
+
+.bar-hr.night-hr {
+  background: var(--ink);
+  color: #ECE8DF !important;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+  font: 600 10.5px var(--mono);
+  color: var(--mut);
+}
+
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lg-sq {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 1px;
+}
+
+.lg-sq.bom { background: #B8E600; border: 1px solid #0B0B0B33; }
+.lg-sq.ok { background: var(--ac); }
+.lg-sq.ruim { background: var(--ink); }
+
+.lg-night-mk {
+  display: inline-block;
+  width: 12px;
+  height: 5px;
+  background: var(--ink);
+  border-radius: 1px;
+  border-top: 2px solid #B8E600;
+}
+
+.hour-detail-box {
+  margin-top: 10px;
+  background: #F4F1EA;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+
+.hour-detail-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font: 700 12px var(--mono);
+  color: var(--ink);
+}
+
+.night-pill {
+  display: inline-block;
+  margin-left: 6px;
+  background: var(--ink);
+  color: #ECE8DF;
+  font: 700 9px var(--mono);
+  padding: 2px 5px;
+  border-radius: 2px;
+  letter-spacing: 0.08em;
+}
+
+.hour-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.hour-detail-grid div {
+  background: #FFF;
+  border: 1px solid var(--ln);
+  border-radius: 3px;
+  padding: 6px 8px;
+}
+
+.hour-detail-grid span {
+  display: block;
+  font: 700 9px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--mut);
+}
+
+.hour-detail-grid b {
+  display: block;
+  font: 700 13px var(--mono);
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+.hour-detail-note {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+/* ==========================================================================
+   ABA SEMANA: RÉGUA DE HORÁRIOS, MÉTRICAS & TABELA EXPANSÍVEL HORA A HORA
+   ========================================================================== */
+.dia {
+  padding: 14px;
+}
+
+.dia-tap-area {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.dh {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+
+.dh-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dh b {
+  font: 900 ultra-condensed 28px var(--fam);
+  line-height: 1;
+}
+
+.dia .pill {
+  flex: none;
+  padding: 5px 9px;
+  font-size: 10px;
+}
+
+.strip-wrap {
+  margin: 10px 0 8px;
+}
+
+.strip-wrap .strip {
+  margin: 0;
+  gap: 2px;
+}
+
+.strip-wrap .strip i {
+  height: 18px;
+  border-radius: 1px;
+  position: relative;
+  box-sizing: border-box;
+}
+
+.strip-wrap .strip i.in-best {
+  box-shadow: inset 0 3px 0 #0B0B0B;
+}
+
+.strip-wrap .strip i.night {
+  border-bottom: 4px solid #0B0B0B;
+}
+
+.strip-wrap .strip i.past {
+  opacity: 0.35;
+}
+
+.strip-ticks {
+  display: flex;
+  gap: 2px;
+  margin-top: 3px;
+}
+
+.strip-ticks span {
+  flex: 1;
+  font: 700 8.5px var(--mono);
+  color: var(--mut);
+  text-align: center;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.strip-ticks span:last-child {
+  text-align: right;
+}
+
+.day-best-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: #F4F1EA;
+  border-left: 4px solid #B8E600;
+  border-radius: 0 4px 4px 0;
+}
+
+.day-best-win {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.day-best-win b {
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.day-best-sub {
+  font: 600 11.5px var(--mono);
+  color: var(--mut);
+}
+
+.day-narrative {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.day-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ln);
+}
+
+.day-metrics div {
+  display: flex;
+  flex-direction: column;
+}
+
+.day-metrics span {
+  font: 700 8.5px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--mut);
+}
+
+.day-metrics b {
+  font: 700 12.5px var(--mono);
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+.day-metrics small {
+  font: 500 10px var(--mono);
+  color: var(--mut);
+  margin-top: 1px;
+}
+
+.day-expand-bar {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--ln);
+  text-align: center;
+  font: 700 10px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.day-expanded {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 2px solid var(--ink);
+}
+
+.day-hr-header {
+  display: grid;
+  grid-template-columns: 46px 62px 1fr 52px 36px;
+  gap: 4px;
+  padding: 0 5px 6px;
+  font: 700 8.5px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mut);
+  border-bottom: 1.5px solid var(--ink);
+}
+
+.day-hourly-table {
+  display: flex;
+  flex-direction: column;
+}
+
+.day-hr-row {
+  display: grid;
+  grid-template-columns: 46px 62px 1fr 52px 36px;
+  gap: 4px;
+  align-items: center;
+  padding: 7px 5px;
+  border-bottom: 1px solid var(--ln);
+  font: 500 11.5px var(--mono);
+  color: var(--ink);
+  border-left: 4px solid transparent;
+}
+
+.day-hr-row.best-win {
+  background: #F4F8DF;
+  border-left-color: #B8E600;
+}
+
+.day-hr-row.past-row {
+  opacity: 0.45;
+}
+
+.hr-col-time {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.night-dot {
+  display: inline-block;
+  background: var(--ink);
+  color: #ECE8DF;
+  font: 700 8px var(--mono);
+  padding: 1px 3px;
+  border-radius: 2px;
+  line-height: 1.1;
+}
+
+.hr-col-st {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.hr-col-st .dot {
+  width: 8px;
+  height: 8px;
+}
+
+.hr-col-wind small {
+  font-size: 10px;
+  color: var(--mut);
+}
+
+.hr-gust {
+  display: block;
+  font-size: 9.5px;
+  color: var(--ac);
+  font-weight: 700;
+}
+
+.hr-col-rain {
+  font-weight: 600;
+}
+
+.hr-col-rain.alert {
+  color: var(--ac);
+  font-weight: 700;
+}
+
+.hr-col-rain small {
+  display: block;
+  font-size: 9.5px;
+  color: var(--mut);
+}
+
+.hr-col-temp {
+  text-align: right;
+  font-weight: 700;
+}
+
+.day-hr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font: 500 10.5px var(--mono);
+  color: var(--mut);
+}
+
+.collapsible-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
 

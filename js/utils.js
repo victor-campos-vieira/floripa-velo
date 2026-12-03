@@ -101,6 +101,31 @@ window.FloripaVelo.Utils = {
     return directions[index];
   },
 
+  // Sigla curta da direção do vento (N, NE, L, SE, S, SO, O, NO)
+  getWindDirectionShort: deg => {
+    const shorts = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
+    const index = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
+    return shorts[index];
+  },
+
+  // Menor diferença angular entre dois ângulos (0 a 180°)
+  angleDiff: (a, b) => {
+    const diff = Math.abs((((a - b) % 360) + 540) % 360 - 180);
+    return diff;
+  },
+
+  // Verifica se determinada hora cheia do dia é noturna (baseado em nascer/pôr do sol)
+  isNightHour: (dateStr, hour, weatherData) => {
+    const srStr = (weatherData && weatherData.sr && weatherData.sr[dateStr]) || '06:00';
+    const psStr = (weatherData && weatherData.ps && weatherData.ps[dateStr]) || '18:30';
+    const [srH, srM] = srStr.split(':').map(Number);
+    const [psH, psM] = psStr.split(':').map(Number);
+    const midMin = hour * 60 + 30;
+    const srMin = srH * 60 + (srM || 0);
+    const psMin = psH * 60 + (psM || 0);
+    return midMin < srMin || midMin > psMin;
+  },
+
   // Helper para baixar arquivo (backup JSON ou calendário .ics)
   downloadFile: (filename, content, mimeType) => {
     const blob = new Blob([content], { type: mimeType });

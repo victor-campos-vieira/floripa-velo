@@ -257,6 +257,120 @@ window.FloripaVelo.Routing = {
     });
   },
 
+  // Recomendação inteligente de rotas combinando destinos salvos + corredores seguros de Floripa,
+  // cruzando vento da ida, vento previsto na volta (+1h/+2h), luz noturna e movimento.
+  getSmartRecommendations(userDestinations, windData, returnWindData, originCoord, context = {}) {
+    const Utils = window.FloripaVelo.Utils;
+    const Config = window.FloripaVelo.Config;
+    const { isNight = false, isSundayMorning = false } = context;
+
+    // 1. Junta destinos do usuário + corredores seguros padrão de Floripa (sem duplicar)
+    const pool = [...(userDestinations || [])];
+    const safeCorridors = (Config.PRESET_DESTINATIONS || []).filter(p => p.corredorSeguro);
+
+    safeCorridors.forEach(corridor => {
+      const alreadyExists = pool.some(d =>
+        (d.presetId && d.presetId === corridor.id) ||
+        Utils.distanceKm([d.lat, d.lng], [corridor.lat, corridor.lng]) < 1.2
+      );
+      if (!alreadyExists) {
+        pool.push({
+          ...corridor,
+          presetId: corridor.id,
+          isCorridor: true
+        });
+      }
+    });
+
+    const isLightWind = windData.v < 8;
+
+    return pool.map(d => {
+      const align = this.calculateWindAlignment(d, windData, originCoord);
+      let ida = this.getDestinationOneWayKm(d, originCoord);
+      if (d.presetId === 'preset_bm_norte' && ida < 3.5) {
+        ida = 5.0; // Trecho clássico completo da ciclovia Beira-Mar Norte (Trapiche <-> Titri)
+      }
+      const totalKm = Math.round(ida * 2 * 10) / 10;
+
+      // Análise do vento previsto na VOLTA (+1h/+2h)
+      let returnNote = '';
+      let returnPenalty = 0;
+      if (returnWindData && returnWindData.v >= 12) {
+        const returnBearing = Utils.bearingDegrees([d.lat, d.lng], [originCoord.lat, originCoord.lng]);
+        const returnCos = Math.cos((returnBearing - returnWindData.d) * Math.PI / 180);
+        const returnHeadwind = returnWindData.v * returnCos;
+
+        if (returnHeadwind >= 8) {
+          returnNote = `Atenção: volta prevista contra o vento (${returnWindData.v} km/h de ${Utils.getWindDirectionShort(returnWindData.d)})`;
+          returnPenalty = 22;
+        } else if (returnHeadwind <= -6) {
+          returnNote = `Volta favorecida pelo vento (${returnWindData.v} km/h de ${Utils.getWindDirectionShort(returnWindData.d)})`;
+          returnPenalty = -8;
+        }
+      }
+
+      // Nota de alinhamento na ida
+      let grade = 1; // vento lateral / neutro
+      let windLabel = 'Vento lateral';
+      if (isLightWind) {
+        grade = 0;
+        windLabel = 'Vento leve';
+      } else if (align.headwind >= 3) {
+        grade = 0;
+        windLabel = 'Ida contra · volta a favor';
+      } else if (align.headwind <= -3) {
+        grade = 2;
+        windLabel = 'Ida a favor · volta mais dura';
+      }
+
+      // Pontuação inteligente (menor = melhor recomendação agora)
+      let score = grade * 25 + returnPenalty;
+
+      // Contexto noturno: prioriza muito ciclovias iluminadas
+      let contextNote = '';
+      if (isNight) {
+        if (d.iluminada === true) {
+          score -= 35;
+          contextNote = d.notaNoite || 'Ciclovia bem iluminada para pedal noturno';
+        } else if (d.iluminada === false) {
+          score += 50;
+          contextNote = d.notaNoite || 'Trecho menos iluminado · redobre atenção à noite';
+        }
+      } else if (isSundayMorning) {
+        if (d.presetId === 'preset_bm_norte') {
+          score += 18;
+          contextNote = d.notaDomingo || 'Muito movimentada aos domingos de manhã';
+        } else if (d.presetId === 'preset_bm_continental' || d.presetId === 'preset_via_expressa_sul') {
+          score -= 10;
+          contextNote = d.notaDomingo || 'Mais livre aos domingos';
+        }
+      }
+
+      // Bônus para ciclovia 100% segregada e penalidade para rodovia/morro difícil
+      const infraStr = (d.infra || '').toLowerCase();
+      if (infraStr.includes('100%')) score -= 8;
+      if (infraStr.includes('sem ciclovia')) score += 40;
+
+      // Vento muito forte penaliza ponte/aeroporto descampado
+      if (windData.v >= 24 && (d.presetId === 'preset_via_expressa_sul' || d.presetId === 'preset_ponte_hercilio')) {
+        score += 15;
+        if (!contextNote) contextNote = 'Trecho muito exposto a rajadas hoje';
+      }
+
+      return {
+        destination: d,
+        align,
+        idaKm: Math.round(ida * 10) / 10,
+        totalKm,
+        grade,
+        windLabel,
+        returnNote,
+        contextNote,
+        score
+      };
+    }).sort((a, b) => a.score - b.score);
+  },
+
   // Busca de locais em Florianópolis e região metropolitana
   async searchPlaces(query) {
     const q = query.trim();
