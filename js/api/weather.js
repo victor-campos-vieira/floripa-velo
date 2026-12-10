@@ -713,5 +713,140 @@ window.FloripaVelo.Weather = {
       }
       return null;
     }
+  },
+
+  // Busca em lote o microclima atual das 7 regiões de Floripa (1 única requisição Open-Meteo)
+  islandCache: null,
+  async fetchIslandMicroclimates(force = false) {
+    if (!force && this.islandCache && (Date.now() - this.islandCache.t < 15 * 60 * 1000)) {
+      return this.islandCache.items;
+    }
+
+    const regions = window.FloripaVelo.Config.RADAR_REGIONS_FLORIPA || [];
+    if (!regions.length) return [];
+
+    const lats = regions.map(r => r.lat).join(',');
+    const lngs = regions.map(r => r.lng).join(',');
+
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m,apparent_temperature,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=precipitation_probability&timezone=America%2FSao_Paulo&forecast_days=1`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Falha no lote Open-Meteo da Ilha');
+      const json = await res.json();
+      const list = Array.isArray(json) ? json : [json];
+      const currentH = new Date().getHours();
+
+      const items = regions.map((reg, idx) => {
+        const entry = list[idx] || {};
+        const cur = entry.current || {};
+        const rainProbArr = (entry.hourly && entry.hourly.precipitation_probability) || [];
+        const rainProb = rainProbArr[currentH] != null ? rainProbArr[currentH] : 0;
+
+        const pointData = {
+          v: Math.round(cur.wind_speed_10m || 0),
+          d: Math.round(cur.wind_direction_10m || 0),
+          r: Math.round(cur.wind_gusts_10m || 0),
+          mm: Math.round((cur.precipitation || 0) * 10) / 10,
+          p: rainProb,
+          temp: Math.round(cur.temperature_2m || 0),
+          sens: Math.round(cur.apparent_temperature || 0)
+        };
+
+        return {
+          ...reg,
+          ...pointData,
+          status: this.classifyHourByMode(pointData, 'geral'),
+          score: this.calculateDiscomfortScore(pointData, 'geral')
+        };
+      });
+
+      this.islandCache = { t: Date.now(), items };
+      return items;
+    } catch (e) {
+      console.warn('Erro ao buscar microclimas da Ilha:', e);
+      return this.islandCache ? this.islandCache.items : [];
+    }
+  },
+
+  // Física de ciclismo para "Que horas dar meia-volta?" considerando vento na ida e na volta
+  calculateTurnaround({ baseSpeedKmh = 18, outboundBearingDeg = 0, windOut, windBack, totalMinutes = 60, startDate = new Date() }) {
+    const v0 = Math.max(10, Math.min(35, baseSpeedKmh || 18)) / 3.6;
+    const m = 82;
+    const g = 9.81;
+    const crr = 0.0055;
+    const rho = 1.20;
+    const cda = 0.44;
+    const fRoll = m * g * crr;
+    const pBase = v0 * (fRoll + 0.5 * rho * cda * v0 * v0);
+
+    // Resolve velocidade real no solo (km/h) para uma componente de vento contra (+ contra, - a favor)
+    // Aplica fator 0.65 para compensação natural de postura (abaixar tronco) e esforço no vento contra
+    const solveSpeedKmh = headwindKmh => {
+      const wMs = (headwindKmh * 0.65) / 3.6;
+      let lo = 1.5;
+      let hi = 14.0;
+      for (let i = 0; i < 24; i++) {
+        const mid = (lo + hi) / 2;
+        const vAir = mid + wMs;
+        const fAero = 0.5 * rho * cda * vAir * Math.abs(vAir);
+        const p = mid * Math.max(0.5, fRoll + fAero);
+        if (p < pBase) lo = mid;
+        else hi = mid;
+      }
+      const solvedKmh = ((lo + hi) / 2) * 3.6;
+      const minKmh = Math.max(9, baseSpeedKmh * 0.65);
+      const maxKmh = Math.min(baseSpeedKmh * 1.28, baseSpeedKmh + 6);
+      return Math.round(Math.max(minKmh, Math.min(maxKmh, solvedKmh)) * 10) / 10;
+    };
+
+    const wOut = windOut || { v: 0, d: 0 };
+    const wBack = windBack || wOut;
+
+    // Componente de vento contra na IDA (bearing -> outbound) e na VOLTA (outbound + 180)
+    const headwindOut = wOut.v * Math.cos((outboundBearingDeg - wOut.d) * Math.PI / 180);
+    const returnBearingDeg = (outboundBearingDeg + 180) % 360;
+    const headwindBack = wBack.v * Math.cos((returnBearingDeg - wBack.d) * Math.PI / 180);
+
+    const speedOut = solveSpeedKmh(headwindOut);
+    const speedBack = solveSpeedKmh(headwindBack);
+
+    const safeTotal = Math.max(15, Math.round(totalMinutes));
+    // Distância de ida == distância de volta => tOut / tBack = speedBack / speedOut
+    const outMinutes = Math.max(5, Math.min(safeTotal - 5, Math.round(safeTotal * (speedBack / (speedOut + speedBack)))));
+    const backMinutes = safeTotal - outMinutes;
+
+    const turnaroundDate = new Date(startDate.getTime() + outMinutes * 60000);
+    const arrivalDate = new Date(startDate.getTime() + safeTotal * 60000);
+
+    const oneWayKm = Math.round((speedOut * (outMinutes / 60)) * 10) / 10;
+    const totalKm = Math.round(oneWayKm * 2 * 10) / 10;
+
+    // Quanto o ciclista atrasaria se virasse ingênuo em 50/50 do tempo
+    const halfTimeDist = speedOut * ((safeTotal / 2) / 60);
+    const naiveBackMins = Math.round((halfTimeDist / speedBack) * 60);
+    const naiveLateMins = Math.round((safeTotal / 2 + naiveBackMins) - safeTotal);
+
+    const describeLeg = hw => {
+      if (hw >= 6) return 'contra o vento';
+      if (hw <= -6) return 'com vento a favor';
+      return 'vento leve / lateral';
+    };
+
+    return {
+      totalMinutes: safeTotal,
+      outMinutes,
+      backMinutes,
+      speedOut,
+      speedBack,
+      headwindOut: Math.round(headwindOut),
+      headwindBack: Math.round(headwindBack),
+      outDesc: describeLeg(headwindOut),
+      backDesc: describeLeg(headwindBack),
+      oneWayKm,
+      totalKm,
+      turnaroundDate,
+      arrivalDate,
+      naiveLateMins
+    };
   }
 };

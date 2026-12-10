@@ -462,5 +462,135 @@ window.FloripaVelo.Config = {
     { nome: 'Bombeiros', tel: '193' },
     { nome: 'Guarda Municipal Floripa', tel: '153' },
     { nome: 'Polícia Militar', tel: '190' }
+  ],
+
+  // 7 regiões cicláveis de Floripa para o Radar de Microclimas & Vento no Mapa
+  RADAR_REGIONS_FLORIPA: [
+    { id: 'bm_norte', nome: 'Beira-Mar Norte', sub: 'Centro / Agronômica', lat: -27.5845, lng: -48.5405 },
+    { id: 'bm_cont', nome: 'Beira-Mar Continental', sub: 'Estreito / Balneário', lat: -27.5865, lng: -48.5835 },
+    { id: 'ponte', nome: 'Ponte Hercílio Luz', sub: 'Canal / Parque da Luz', lat: -27.5938, lng: -48.5700 },
+    { id: 'expressa', nome: 'Expressa Sul / Aeroporto', sub: 'Saco dos Limões / Carianos', lat: -27.6480, lng: -48.5320 },
+    { id: 'norte', nome: 'Santo Antônio / Norte', sub: 'Freguesia / Cacupé', lat: -27.5080, lng: -48.5180 },
+    { id: 'lagoa', nome: 'Lagoa (Rendeiras)', sub: 'Leste da Ilha', lat: -27.6048, lng: -48.4580 },
+    { id: 'sul', nome: 'Campeche / Sul', sub: 'Novo Campeche / Orla', lat: -27.6880, lng: -48.4850 }
+  ],
+
+  // Base instantânea de ciclovias reais de Floripa (atualizada automaticamente via OpenStreetMap Overpass)
+  CICLOVIAS_BASE_FLORIPA: [
+    {
+      nome: 'Ciclovia Beira-Mar Norte',
+      tipo: 'segregada',
+      coords: [
+        [-27.5944, -48.5638], [-27.5924, -48.5594], [-27.5882, -48.5546],
+        [-27.5849, -48.5495], [-27.5836, -48.5432], [-27.5832, -48.5364],
+        [-27.5825, -48.5295], [-27.5818, -48.5228], [-27.5825, -48.5174]
+      ]
+    },
+    {
+      nome: 'Ponte Hercílio Luz (Passarela / Ciclovia)',
+      tipo: 'mista',
+      coords: [
+        [-27.5940, -48.5656], [-27.5938, -48.5700], [-27.5935, -48.5744]
+      ]
+    },
+    {
+      nome: 'Ciclovia Beira-Mar Continental',
+      tipo: 'segregada',
+      coords: [
+        [-27.5914, -48.5758], [-27.5888, -48.5812], [-27.5852, -48.5852],
+        [-27.5802, -48.5865], [-27.5752, -48.5868]
+      ]
+    },
+    {
+      nome: 'Ciclovia Via Expressa Sul (100% Segregada)',
+      tipo: 'segregada',
+      coords: [
+        [-27.6032, -48.5458], [-27.6115, -48.5398], [-27.6218, -48.5335],
+        [-27.6322, -48.5280], [-27.6425, -48.5240], [-27.6545, -48.5278]
+      ]
+    },
+    {
+      nome: 'Transição Trevo da Seta / Carianos',
+      tipo: 'mista',
+      coords: [
+        [-27.6545, -48.5278], [-27.6584, -48.5322], [-27.6615, -48.5360]
+      ]
+    },
+    {
+      nome: 'Ciclovia Novo Acesso Aeroporto (Boulevard 14/32)',
+      tipo: 'segregada',
+      coords: [
+        [-27.6615, -48.5360], [-27.6656, -48.5404], [-27.6695, -48.5446], [-27.6710, -48.5472]
+      ]
+    },
+    {
+      nome: 'Ciclovia Beira-Mar de São José',
+      tipo: 'segregada',
+      coords: [
+        [-27.5948, -48.6062], [-27.6015, -48.6105], [-27.6085, -48.6152], [-27.6152, -48.6222]
+      ]
+    },
+    {
+      nome: 'Av. das Rendeiras · Lagoa',
+      tipo: 'mista',
+      coords: [
+        [-27.6042, -48.4665], [-27.6050, -48.4585], [-27.6054, -48.4508]
+      ]
+    },
+    {
+      nome: 'Av. Pequeno Príncipe · Campeche',
+      tipo: 'mista',
+      coords: [
+        [-27.6852, -48.4988], [-27.6880, -48.4900], [-27.6902, -48.4810]
+      ]
+    }
+  ],
+
+  // Corredores rápidos para a Calculadora "Que horas dar meia-volta?"
+  TURNAROUND_OPTIONS: [
+    { id: 'bm_koxixos', label: 'Beira-Mar → Koxixo\'s (Leste/NE)', bearing: 75 },
+    { id: 'bm_ponte', label: 'Beira-Mar → Ponte / Cont. (Oeste)', bearing: 270 },
+    { id: 'aeroporto', label: 'Via Expressa Sul → Aeroporto (Sul)', bearing: 175 },
+    { id: 'norte', label: 'Rumo ao Norte (N)', bearing: 0 }
+  ],
+
+  // Painel "Olho na Ilha" - Câmeras ao Vivo verificadas de Florianópolis
+  CAMERAS_FLORIPA: [
+    {
+      nome: 'Maaxcam · Floripa Ao Vivo',
+      regiao: 'Beira-Mar Norte, Koxixo\'s, Ponte Hercílio Luz e Praias',
+      tipo: 'Portal 24h',
+      url: 'https://maaxcam.com.br'
+    },
+    {
+      nome: 'Clima ao Vivo · Florianópolis',
+      regiao: 'Câmeras meteorológicas ao vivo 24h na capital',
+      tipo: 'Clima 24h',
+      url: 'https://www.climaaovivo.com.br/sc/florianopolis'
+    },
+    {
+      nome: 'Windy Webcams · Mapa da Ilha',
+      regiao: 'Snapshots recentes de câmeras em toda a Grande Floripa',
+      tipo: 'Mapa Cams',
+      url: 'https://www.windy.com/-Webcams/webcams?-27.595,-48.548,12'
+    },
+    {
+      nome: 'YouTube Ao Vivo · Beira-Mar Norte',
+      regiao: 'Transmissões ao vivo ativas na Beira-Mar',
+      tipo: 'Live YT',
+      url: 'https://www.youtube.com/results?search_query=camera+ao+vivo+beira+mar+norte+florianopolis&sp=EgJAAQ%253D%253D'
+    },
+    {
+      nome: 'YouTube Ao Vivo · Ponte Hercílio Luz',
+      regiao: 'Fluxo na ponte, céu e vento no canal',
+      tipo: 'Live YT',
+      url: 'https://www.youtube.com/results?search_query=camera+ao+vivo+ponte+hercilio+luz+florianopolis&sp=EgJAAQ%253D%253D'
+    },
+    {
+      nome: 'YouTube Ao Vivo · Campeche / Lagoa',
+      regiao: 'Condição real do Sul e Leste da Ilha',
+      tipo: 'Live YT',
+      url: 'https://www.youtube.com/results?search_query=camera+ao+vivo+campeche+florianopolis&sp=EgJAAQ%253D%253D'
+    }
   ]
 };

@@ -13,8 +13,26 @@ window.FloripaVelo = window.FloripaVelo || {};
 window.FloripaVelo.Views = window.FloripaVelo.Views || {};
 
 window.FloripaVelo.Views.Today = {
-  chartMode: 'geral',       // 'geral' | 'vento' | 'chuva' | 'temp'
-  selectedHourIdx: null,    // índice 0..23 selecionado no gráfico 24h
+  chartMode: 'geral',           // 'geral' | 'vento' | 'chuva' | 'temp'
+  selectedHourIdx: null,        // índice 0..23 selecionado no gráfico 24h
+  turnDuration: 60,             // 45 | 60 | 90 | 'sunset'
+  turnCorridor: 'bm_koxixos',   // corredor selecionado para meia-volta
+
+  setTurnDuration(val) {
+    const viewEl = window.FloripaVelo.Utils.$('#v-hoje');
+    const savedScroll = viewEl ? viewEl.scrollTop : 0;
+    this.turnDuration = val === 'sunset' ? 'sunset' : +val;
+    this.render();
+    if (viewEl) viewEl.scrollTop = savedScroll;
+  },
+
+  setTurnCorridor(id) {
+    const viewEl = window.FloripaVelo.Utils.$('#v-hoje');
+    const savedScroll = viewEl ? viewEl.scrollTop : 0;
+    this.turnCorridor = id;
+    this.render();
+    if (viewEl) viewEl.scrollTop = savedScroll;
+  },
 
   setChartMode(mode) {
     if (this.chartMode === mode) return;
@@ -59,10 +77,15 @@ window.FloripaVelo.Views.Today = {
       return;
     }
 
-    // Topo oficial da marca (tipografia pura)
+    // Topo oficial da marca (tipografia pura + botão discreto de Ajustes)
     let html = `
-      <div class="brand">FLORIPA<b>VELO</b></div>
-      <div class="loc">${esc(config.nome)}</div>
+      <div class="top-bar">
+        <div>
+          <div class="brand">FLORIPA<b>VELO</b></div>
+          <div class="loc">${esc(config.nome)}</div>
+        </div>
+        <button type="button" class="btn sm" onclick="window.FloripaVelo.Views.Settings.open()">Ajustes</button>
+      </div>
     `;
 
     if (!weather || !weather.hs) {
@@ -399,13 +422,103 @@ window.FloripaVelo.Views.Today = {
           `;
         }).join('')}
 
-        <button class="btn p full" style="margin-top:12px" onclick="window.FloripaVelo.App.switchTab('plano')">
-          Ver Rotas Seguras & Pontos de Apoio
+        <button class="btn p full" style="margin-top:12px" onclick="window.FloripaVelo.App.switchTab('radar')">
+          Abrir Radar de Chuva, Ciclovias & Câmeras
         </button>
       </div>
     `;
 
-    // 4. CARD COMPACTO: Hidratação & Vestuário Rápido (direto ao ponto, sem burocracia de km)
+    // 4. CARD: Que horas dar meia-volta? (Física real de vento ida x volta + pôr do sol)
+    const turnOpts = Config.TURNAROUND_OPTIONS || [];
+    const activeCorridor = turnOpts.find(c => c.id === this.turnCorridor) || turnOpts[0] || { id: 'norte', label: 'Norte', bearing: 0 };
+    const sunsetBudget = m.isDaylight && m.minsUntilSunset >= 25 ? (m.minsUntilSunset - 10) : null;
+    const isSunsetMode = this.turnDuration === 'sunset';
+    const effectiveTotalMins = isSunsetMode
+      ? (sunsetBudget ? Math.min(240, sunsetBudget) : 60)
+      : (+this.turnDuration || 60);
+
+    const returnHourOffset = Math.max(1, Math.round((effectiveTotalMins / 60) * 0.75));
+    const windBackForTurn = weather.hs[Math.min(weather.hs.length - 1, currentIdx + returnHourOffset)] || currentHourData;
+
+    const turn = Weather.calculateTurnaround({
+      baseSpeedKmh: config.vel || 18,
+      outboundBearingDeg: activeCorridor.bearing,
+      windOut: currentHourData,
+      windBack: windBackForTurn,
+      totalMinutes: effectiveTotalMins,
+      startDate: now
+    });
+
+    const turnTimeStr = `${pad2(turn.turnaroundDate.getHours())}h${pad2(turn.turnaroundDate.getMinutes())}`;
+    const arrTimeStr = `${pad2(turn.arrivalDate.getHours())}h${pad2(turn.arrivalDate.getMinutes())}`;
+    const outPct = Math.round((turn.outMinutes / turn.totalMinutes) * 100);
+    const backPct = 100 - outPct;
+
+    html += `
+      <div class="card">
+        <div class="lbl">Que horas dar meia-volta?</div>
+        <div class="sub" style="margin-bottom:8px">
+          Calcula o ponto exato de retorno considerando que pedalar contra o vento é mais lento que voltar a favor.
+        </div>
+
+        <div class="lbl" style="font-size:9px;margin-top:6px">Quanto tempo você tem (saindo agora)</div>
+        <div class="filter-tabs" style="margin-top:4px">
+          <button type="button" class="filter-tab ${this.turnDuration === 45 ? 'on' : ''}" onclick="window.FloripaVelo.Views.Today.setTurnDuration(45)">45 min</button>
+          <button type="button" class="filter-tab ${this.turnDuration === 60 ? 'on' : ''}" onclick="window.FloripaVelo.Views.Today.setTurnDuration(60)">1 hora</button>
+          <button type="button" class="filter-tab ${this.turnDuration === 90 ? 'on' : ''}" onclick="window.FloripaVelo.Views.Today.setTurnDuration(90)">1h30</button>
+          <button type="button" class="filter-tab ${isSunsetMode ? 'on' : ''}" onclick="window.FloripaVelo.Views.Today.setTurnDuration('sunset')">Até o sol</button>
+        </div>
+
+        <div class="lbl" style="font-size:9px;margin-top:8px">Rumo da sua ida</div>
+        <div class="turn-chips">
+          ${turnOpts.map(opt => `
+            <button type="button" class="turn-chip ${opt.id === activeCorridor.id ? 'on' : ''}"
+                    onclick="window.FloripaVelo.Views.Today.setTurnCorridor('${opt.id}')">
+              ${esc(opt.label)}
+            </button>
+          `).join('')}
+        </div>
+
+        ${isSunsetMode && !sunsetBudget ? `
+          <div class="sub" style="margin-top:8px;color:var(--ac);font-weight:700">
+            Já escureceu (ou falta menos de 25 min pro pôr do sol às ${m.sunsetTime}) · simulando 1 hora de pedal noturno.
+          </div>
+        ` : ''}
+
+        <div class="turn-result">
+          <div class="turn-hero-row">
+            <div>
+              <div class="lbl" style="color:#A8A8A0">Faça meia-volta às</div>
+              <div class="turn-clock">${turnTimeStr}</div>
+            </div>
+            <div class="turn-meta-right">
+              <div>Chegada: <b>${arrTimeStr}</b></div>
+              <div>Alcance: <b>~${turn.oneWayKm} km</b> ida</div>
+              <div>Total: <b>~${turn.totalKm} km</b></div>
+            </div>
+          </div>
+
+          <!-- Barra proporcional Ida x Volta -->
+          <div class="turn-split-bar">
+            <div class="turn-seg-out" style="width:${outPct}%">Ida ${turn.outMinutes}m</div>
+            <div class="turn-seg-back" style="width:${backPct}%">Volta ${turn.backMinutes}m</div>
+          </div>
+
+          <div class="turn-legs">
+            <div><b>Ida (${turn.outMinutes} min):</b> ~${turn.speedOut} km/h (${turn.outDesc})</div>
+            <div><b>Volta (${turn.backMinutes} min):</b> ~${turn.speedBack} km/h (${turn.backDesc})</div>
+          </div>
+
+          ${turn.naiveLateMins >= 4 ? `
+            <div class="turn-warn">
+              Se você virasse na metade do tempo (50/50), chegaria <b>${turn.naiveLateMins} min atrasado</b> por causa do vento contra na volta.
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+
+    // 5. CARD COMPACTO: Hidratação & Vestuário Rápido (direto ao ponto, sem burocracia de km)
     const waterPerHour = m.sens >= 30 ? 700 : m.sens >= 24 ? 550 : 450;
     const outfit = Config.getOutfitTip(m.sens, m.wind, m.uv);
 
@@ -426,17 +539,6 @@ window.FloripaVelo.Views.Today = {
         <div class="sub" style="margin-top:3px"><b>Extras:</b> ${esc(outfit.acessorios)}${isNightNow ? ', farol dianteiro e luz traseira' : ''}.</div>
       </div>
     `;
-
-    // 5. Alerta de manutenção da bike (apenas se vencido)
-    const totalBikeKm = window.FloripaVelo.State.getTotalBikeKm();
-    const expiredMaintenance = bike.itens.filter(item => item.ult != null && totalBikeKm - item.ult >= item.cada);
-    if (expiredMaintenance.length > 0) {
-      html += `
-        <div class="warn">
-          <b>Bike:</b> ${expiredMaintenance.map(x => esc(x.nome)).join(', ')} (passou da hora). Veja na aba Mais.
-        </div>
-      `;
-    }
 
     el.innerHTML = html;
   }

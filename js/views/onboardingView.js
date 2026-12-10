@@ -114,8 +114,8 @@ window.FloripaVelo.Views.Onboarding = {
       <div class="brand">FLORIPA<b>VELO</b></div>
       <h1 style="margin-top:14px">Vamos <b>Começar</b></h1>
       <div class="sub">
-        Quatro perguntas rápidas para calibrar o vento, as rotas e o plano de evolução para você.
-        Tudo pode ser alterado depois a qualquer momento na aba <b>Mais</b>.
+        Quatro perguntas rápidas para calibrar o vento, o radar e as estimativas de tempo para você.
+        Tudo pode ser alterado depois a qualquer momento em <b>Ajustes</b>.
       </div>
 
       <label>De onde você costuma sair para pedalar?</label>

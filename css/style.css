@@ -1347,4 +1347,443 @@ input.sm {
   touch-action: manipulation;
 }
 
+/* ==========================================================================
+   TOPO COM BOTÃO DISCRETO DE AJUSTES & MODAL DE AJUSTES
+   ========================================================================== */
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.top-bar .btn.sm {
+  margin-top: 2px;
+  flex: none;
+}
+
+.settings-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 4500;
+  background: var(--bg);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: max(20px, calc(16px + env(safe-area-inset-top))) 16px calc(32px + env(safe-area-inset-bottom));
+}
+
+.settings-sheet {
+  width: 100%;
+}
+
+.settings-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--ink);
+}
+
+@media(min-width: 800px) {
+  .settings-modal {
+    left: 50%;
+    right: auto;
+    width: 600px;
+    transform: translateX(-50%);
+    border-left: 2px solid var(--ink);
+    border-right: 2px solid var(--ink);
+  }
+}
+
+/* ==========================================================================
+   CALCULADORA: QUE HORAS DAR MEIA-VOLTA?
+   ========================================================================== */
+.turn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.turn-chip {
+  background: #FFF;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  padding: 6px 9px;
+  font: 700 10px var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.turn-chip.on {
+  background: var(--ink);
+  color: var(--volt);
+}
+
+.turn-result {
+  margin-top: 12px;
+  background: var(--ink);
+  color: #FFF;
+  border-radius: 5px;
+  padding: 14px;
+}
+
+.turn-hero-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.turn-clock {
+  font: 900 ultra-condensed 58px var(--fam);
+  line-height: 0.88;
+  color: var(--volt);
+  margin-top: 4px;
+}
+
+.turn-meta-right {
+  text-align: right;
+  font: 500 11.5px var(--mono);
+  color: #C8C6BE;
+  line-height: 1.45;
+}
+
+.turn-meta-right b {
+  color: #FFF;
+}
+
+.turn-split-bar {
+  display: flex;
+  gap: 3px;
+  margin: 12px 0 10px;
+  height: 24px;
+}
+
+.turn-seg-out {
+  background: var(--volt);
+  color: var(--ink);
+  font: 700 10px var(--mono);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  min-width: 58px;
+  white-space: nowrap;
+}
+
+.turn-seg-back {
+  background: var(--ac);
+  color: #FFF;
+  font: 700 10px var(--mono);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  min-width: 58px;
+  white-space: nowrap;
+}
+
+.turn-legs {
+  font: 500 12px var(--mono);
+  color: #D4D2CA;
+  line-height: 1.5;
+}
+
+.turn-legs b {
+  color: #FFF;
+}
+
+.turn-warn {
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: #2C1812;
+  border-left: 3px solid var(--ac);
+  border-radius: 0 3px 3px 0;
+  font: 500 12px var(--fam);
+  color: #FFD9C7;
+  line-height: 1.35;
+}
+
+.turn-warn b {
+  color: #FFF;
+}
+
+/* ==========================================================================
+   ABA RADAR: MAPA VIVO, CONTROLES RAINVIEWER, VENTO, MICROCLIMAS & CÂMERAS
+   ========================================================================== */
+.radar-toggles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.radar-toggle {
+  background: #FFF;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  padding: 8px 6px;
+  font: 700 10px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.radar-toggle.on {
+  background: var(--ink);
+  color: var(--volt);
+}
+
+.radar-map-wrap {
+  position: relative;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #E4E0D6;
+}
+
+.radar-map {
+  width: 100%;
+  height: 360px;
+  z-index: 1;
+}
+
+.radar-center-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 24px;
+  z-index: 800;
+  background: var(--ink);
+  color: var(--volt);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  padding: 6px 10px;
+  font: 700 10px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+  touch-action: manipulation;
+}
+
+.radar-anim-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: #F4F1EA;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+}
+
+.radar-slider {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: #0B0B0B;
+}
+
+.radar-time-lbl {
+  font: 700 10.5px var(--mono);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.radar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+  font: 600 10.5px var(--mono);
+  color: var(--ink);
+}
+
+.radar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rl-line {
+  display: inline-block;
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.rl-line.seg {
+  background: #A8E000;
+  border: 1px solid #0B0B0B;
+}
+
+.rl-line.mix {
+  border-top: 3px dashed #FF4D00;
+  height: 0;
+}
+
+.rl-dot.rain {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #2563EB;
+}
+
+/* Marcadores do Mapa (Você & Setas de Vento) */
+.user-pin-wrap,
+.wind-marker-wrap {
+  background: transparent;
+  border: 0;
+}
+
+.user-pin {
+  background: var(--ac);
+  color: #FFF;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  font: 700 9px var(--mono);
+  letter-spacing: 0.08em;
+  text-align: center;
+  line-height: 16px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+}
+
+.wind-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1.5px solid var(--ink);
+  font: 700 11px var(--mono);
+  box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+  white-space: nowrap;
+}
+
+.wind-badge.bom {
+  background: var(--volt);
+  color: var(--ink);
+}
+
+.wind-badge.ok {
+  background: var(--ac);
+  color: #FFF;
+}
+
+.wind-badge.ruim {
+  background: var(--ink);
+  color: #FFF;
+}
+
+.wind-arr {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+/* Ranking de Microclimas da Ilha */
+.micro-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ln);
+  padding: 10px 0;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.micro-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.micro-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.micro-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  background: var(--ink);
+  color: var(--volt);
+  font: 700 10px var(--mono);
+  border-radius: 2px;
+  flex: none;
+}
+
+.micro-meta {
+  font: 500 11.5px var(--mono);
+  color: var(--mut);
+  margin-top: 3px;
+  padding-left: 27px;
+}
+
+.micro-meta b {
+  color: var(--ink);
+}
+
+/* Painel Olho na Ilha (Câmeras ao Vivo) */
+.cam-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.cam-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ln);
+  text-decoration: none;
+  color: var(--ink);
+  touch-action: manipulation;
+}
+
+.cam-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.cam-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cam-info b {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.cam-info span {
+  font-size: 12px;
+  color: var(--mut);
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+
 

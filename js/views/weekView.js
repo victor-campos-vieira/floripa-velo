@@ -143,9 +143,14 @@ window.FloripaVelo.Views.Week = {
     };
 
     let html = `
-      <h1>Sua <b>Semana</b></h1>
-      <div class="sub">
-        Previsão de 7 dias em ${esc(config.nome)}. Toque em qualquer dia para ver hora a hora.
+      <div class="top-bar">
+        <div>
+          <h1>Sua <b>Semana</b></h1>
+          <div class="sub">
+            Previsão de 7 dias em ${esc(config.nome)}. Toque em qualquer dia para ver hora a hora.
+          </div>
+        </div>
+        <button type="button" class="btn sm" onclick="window.FloripaVelo.Views.Settings.open()">Ajustes</button>
       </div>
 
       <div class="card" style="margin-top:12px;padding:12px 14px">

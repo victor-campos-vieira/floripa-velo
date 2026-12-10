@@ -1,8 +1,7 @@
 /**
  * ============================================================================
- * FLORIPA VELO - APP BOOTSTRAPPER, NAVEGAÇÃO & ATUALIZAÇÃO CONTÍNUA
- * Inclui: Auto-refresh silencioso ao retomar o app (iOS Safari / PWA)
- * e gesto nativo de Pull-to-Refresh (arrastar para baixo para atualizar).
+ * FLORIPA VELO - APP BOOTSTRAPPER, NAVEGAÇÃO (3 ABAS VIVAS) & ATUALIZAÇÃO CONTÍNUA
+ * Abas: Hoje · Semana · Radar (+ Modal discreto de Ajustes)
  * ============================================================================
  */
 
@@ -14,7 +13,7 @@ window.FloripaVelo.App = {
   lastFetchHour: new Date().getHours(),
   isRefreshing: false,
 
-  // Alternar entre abas
+  // Alternar entre as 3 abas principais
   switchTab(tabName) {
     this.activeTab = tabName;
     const views = window.FloripaVelo.Utils.$$('.view');
@@ -31,17 +30,21 @@ window.FloripaVelo.App = {
     window.scrollTo(0, 0);
     const currentView = window.FloripaVelo.Utils.$(`#v-${tabName}`);
     if (currentView) currentView.scrollTop = 0;
+
+    // Inicializa/redimensiona o mapa Leaflet quando a aba Radar fica visível
+    if (tabName === 'radar' && window.FloripaVelo.Views.Radar) {
+      window.FloripaVelo.Views.Radar.onShow();
+    }
   },
 
   // Renderizar todas as telas ativas
   renderAll() {
-    window.FloripaVelo.Views.Today.render();
-    window.FloripaVelo.Views.Week.render();
-    window.FloripaVelo.Views.Plan.render();
-    window.FloripaVelo.Views.More.render();
+    if (window.FloripaVelo.Views.Today) window.FloripaVelo.Views.Today.render();
+    if (window.FloripaVelo.Views.Week) window.FloripaVelo.Views.Week.render();
+    if (window.FloripaVelo.Views.Radar) window.FloripaVelo.Views.Radar.render();
   },
 
-  // Atualização forçada de previsão e condições climáticas
+  // Atualização forçada de previsão, microclimas da Ilha e radar
   async refreshData(force = true) {
     const config = window.FloripaVelo.State.config;
     if (!config) return;
@@ -51,6 +54,11 @@ window.FloripaVelo.App = {
       this.lastFetchTime = Date.now();
       this.lastFetchHour = new Date().getHours();
       this.renderAll();
+
+      // Se a aba Radar já foi inicializada, atualiza também radar de chuva e vento da Ilha
+      if (window.FloripaVelo.Views.Radar && (this.activeTab === 'radar' || window.FloripaVelo.Views.Radar.map)) {
+        window.FloripaVelo.Views.Radar.refreshLiveLayers(force);
+      }
     } catch (err) {
       console.warn('Erro ao atualizar dados climáticos:', err);
     }
@@ -67,24 +75,19 @@ window.FloripaVelo.App = {
       const currentHour = new Date().getHours();
       const elapsedMinutes = (now - this.lastFetchTime) / 60000;
 
-      // Se passou mais de 15 minutos ou mudou a hora cheia do dia
       if (elapsedMinutes >= 15 || currentHour !== this.lastFetchHour) {
         this.refreshData(true);
       }
     };
 
-    // 1. Ao desbloquear o iPhone ou voltar de outro app (Instagram, WhatsApp, Safari)
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         checkAndRefresh();
       }
     });
 
-    // 2. Eventos adicionais do ciclo de vida móvel
     window.addEventListener('focus', checkAndRefresh);
     window.addEventListener('pageshow', checkAndRefresh);
-
-    // 3. Verificação periódica a cada 5 minutos caso o app fique aberto fixado no guidão
     setInterval(checkAndRefresh, 5 * 60 * 1000);
   },
 
@@ -105,12 +108,16 @@ window.FloripaVelo.App = {
     document.addEventListener('touchstart', e => {
       const view = getActiveView();
       if (!view || this.isRefreshing) return;
-      if (e.target && e.target.closest && e.target.closest('.chart')) {
+      if (window.FloripaVelo.Views.Settings && window.FloripaVelo.Views.Settings.isOpen) {
+        pulling = false;
+        return;
+      }
+      // Não intercepta arrasto no gráfico 24h nem dentro do mapa interativo Leaflet
+      if (e.target && e.target.closest && (e.target.closest('.chart') || e.target.closest('.leaflet-container'))) {
         pulling = false;
         return;
       }
 
-      // Só inicia o gesto se o scroll estiver colado no topo absoluto
       if (view.scrollTop <= 2) {
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
@@ -135,7 +142,6 @@ window.FloripaVelo.App = {
       currentY = e.touches[0].clientY;
       const deltaY = currentY - startY;
 
-      // Ignora gestos horizontais
       if (deltaX > Math.abs(deltaY) && deltaX > 10) {
         pulling = false;
         indicator.style.transform = '';
@@ -144,7 +150,6 @@ window.FloripaVelo.App = {
       }
 
       if (deltaY > 0) {
-        // Aplica resistência física progressiva ao arrasto
         const pullDist = Math.min(80, deltaY * 0.42);
         indicator.classList.add('pulling');
         indicator.style.transform = `translateY(${Math.min(0, -48 + pullDist)}px)`;
@@ -175,7 +180,7 @@ window.FloripaVelo.App = {
         this.isRefreshing = true;
         indicator.classList.add('active', 'loading');
         indicator.style.transform = 'translateY(0)';
-        ptrText.textContent = 'Atualizando vento e condições...';
+        ptrText.textContent = 'Atualizando vento e radar...';
 
         try {
           await this.refreshData(true);
@@ -197,31 +202,24 @@ window.FloripaVelo.App = {
 
   // Inicialização do aplicativo
   async init() {
-    // 1. Configura eventos da navegação
     window.FloripaVelo.Utils.$$('nav button').forEach(btn => {
       btn.onclick = () => this.switchTab(btn.dataset.a);
     });
 
-    // 2. Inicializa recursos móveis nativos
     this.initAutoRefresh();
     this.initPullToRefresh();
-
-    // 3. Renderiza primeiro esqueleto das views com dados locais
     this.renderAll();
 
     const config = window.FloripaVelo.State.config;
     if (!config) return;
 
-    // 4. Busca previsão do tempo em background
     try {
       await this.refreshData(false);
 
-      // 5. Se não houver pedais agendados na semana, sugere automaticamente
       if (!window.FloripaVelo.State.schedule.length && window.FloripaVelo.State.weather) {
         window.FloripaVelo.Views.Week.suggestAgain();
       }
 
-      // 6. Se houver algum destino sem cálculo de rota, calcula
       const uncalculated = window.FloripaVelo.State.destinations.some(d => d.rota === undefined);
       if (uncalculated) {
         await window.FloripaVelo.Routing.recalculateAllDestinations(
@@ -248,7 +246,6 @@ window.FloripaVelo.App = {
   }
 };
 
-// Dispara inicialização assim que o DOM estiver pronto
 document.addEventListener('DOMContentLoaded', () => {
   window.FloripaVelo.App.start();
 });
