@@ -1,10 +1,9 @@
 /**
  * ============================================================================
- * FLORIPA VELO - VIEW: RADAR (MAPA VIVO DA ILHA + MICROCLIMAS + OLHO NA ILHA)
- * - Radar de chuva animado real (RainViewer past 2h, esquema 2, maxNativeZoom: 7)
- * - Rede real de ciclovias de Floripa (base imediata + upgrade OpenStreetMap Overpass)
- * - Setas de vento ao vivo + ranking de microclimas nas 7 regiões de Floripa
- * - Painel "Olho na Ilha" com câmeras públicas ao vivo verificadas
+ * FLORIPA VELO - VIEW: RADAR (MAPA LIMPO EM 3 MODOS EXCLUSIVOS)
+ * - 1 camada limpa por vez (sem poluição): Chuva ao vivo | Ciclovias | Vento
+ * - Mapa base OpenStreetMap gratuito (sem API key)
+ * - Sem câmeras externas e sem lista de 7 regiões sobrando
  * ============================================================================
  */
 
@@ -13,11 +12,7 @@ window.FloripaVelo.Views = window.FloripaVelo.Views || {};
 
 window.FloripaVelo.Views.Radar = {
   map: null,
-  layers: {
-    rain: true,
-    bikes: true,
-    wind: true
-  },
+  activeMode: 'rain', // 'rain' | 'bikes' | 'wind' (1 modo limpo por vez)
   rainHost: '',
   rainFrames: [],
   rainTileLayers: {},
@@ -32,7 +27,6 @@ window.FloripaVelo.Views.Radar = {
   osmLoaded: false,
   osmWayCount: 0,
 
-  // Chamado quando a aba Radar fica visível
   onShow() {
     this.render();
     setTimeout(() => {
@@ -44,12 +38,9 @@ window.FloripaVelo.Views.Radar = {
     }, 60);
   },
 
-  // Renderiza o layout da aba apenas uma vez para preservar a instância do Leaflet
   render() {
     const el = window.FloripaVelo.Utils.$('#v-radar');
     const config = window.FloripaVelo.State.config;
-    const Config = window.FloripaVelo.Config;
-    const { esc } = window.FloripaVelo.Utils;
     if (!el || !config) return;
 
     if (!el.querySelector('#radar-map')) {
@@ -57,91 +48,79 @@ window.FloripaVelo.Views.Radar = {
         <div class="top-bar">
           <div>
             <h1>Radar <b>Ilha</b></h1>
-            <div class="sub">Chuva ao vivo, ciclovias reais e vento nas regiões de Floripa.</div>
+            <div class="sub">Mapa limpo de Floripa: escolha uma camada por vez.</div>
           </div>
           <button type="button" class="btn sm" onclick="window.FloripaVelo.Views.Settings.open()">Ajustes</button>
         </div>
 
-        <!-- CARD DO MAPA VIVO -->
         <div class="card" style="margin-top:12px;padding:12px">
-          <div class="radar-toggles" role="group" aria-label="Camadas do mapa">
-            <button type="button" id="rt-rain" class="radar-toggle on" onclick="window.FloripaVelo.Views.Radar.toggleLayer('rain')">
-              Chuva ao vivo
+          <div class="radar-toggles" role="tablist" aria-label="Modo do mapa">
+            <button type="button" id="rt-rain" class="radar-toggle on" onclick="window.FloripaVelo.Views.Radar.setMode('rain')">
+              Chuva
             </button>
-            <button type="button" id="rt-bikes" class="radar-toggle on" onclick="window.FloripaVelo.Views.Radar.toggleLayer('bikes')">
+            <button type="button" id="rt-bikes" class="radar-toggle" onclick="window.FloripaVelo.Views.Radar.setMode('bikes')">
               Ciclovias
             </button>
-            <button type="button" id="rt-wind" class="radar-toggle on" onclick="window.FloripaVelo.Views.Radar.toggleLayer('wind')">
-              Vento Ilha
+            <button type="button" id="rt-wind" class="radar-toggle" onclick="window.FloripaVelo.Views.Radar.setMode('wind')">
+              Vento
             </button>
           </div>
 
           <div class="radar-map-wrap">
-            <div id="radar-map" class="radar-map"></div>
+            <div id="radar-map" class="radar-map radar-map-tall"></div>
             <button type="button" class="radar-center-btn" onclick="window.FloripaVelo.Views.Radar.centerOnUser()" title="Centralizar no meu ponto">
               Meu Local
             </button>
           </div>
 
-          <!-- Controles de animação do Radar de Chuva (últimas 2h) -->
-          <div id="radar-anim-bar" class="radar-anim-bar">
-            <button type="button" id="radar-play-btn" class="btn k sm" onclick="window.FloripaVelo.Views.Radar.togglePlay()">
-              Play
-            </button>
-            <input type="range" id="radar-slider" class="radar-slider" min="0" max="0" value="0"
-                   oninput="window.FloripaVelo.Views.Radar.setFrame(+this.value)">
-            <span id="radar-time-lbl" class="radar-time-lbl">Carregando…</span>
+          <!-- Rodapé contextual do modo CHUVA -->
+          <div id="radar-panel-rain">
+            <div class="radar-anim-bar">
+              <button type="button" id="radar-play-btn" class="btn k sm" onclick="window.FloripaVelo.Views.Radar.togglePlay()">
+                Play
+              </button>
+              <input type="range" id="radar-slider" class="radar-slider" min="0" max="0" value="0"
+                     oninput="window.FloripaVelo.Views.Radar.setFrame(+this.value)">
+              <span id="radar-time-lbl" class="radar-time-lbl">Carregando…</span>
+            </div>
+            <div class="sub" style="font-size:11.5px;margin-top:8px;color:var(--mut)">
+              Radar real das últimas 2h. Sem manchas azuis sobre Floripa = sem chuva detectada.
+            </div>
           </div>
 
-          <div class="radar-legend">
-            <span><i class="rl-line seg"></i> Ciclovia segregada</span>
-            <span><i class="rl-line mix"></i> Ciclofaixa / mista</span>
-            <span><i class="rl-dot rain"></i> Chuva (radar)</span>
+          <!-- Rodapé contextual do modo CICLOVIAS -->
+          <div id="radar-panel-bikes" hidden>
+            <div class="radar-legend">
+              <span><i class="rl-line seg"></i> Ciclovia segregada</span>
+              <span><i class="rl-line mix"></i> Ciclofaixa / mista</span>
+            </div>
+            <div id="radar-osm-status" class="sub" style="font-size:11.5px;margin-top:6px;color:var(--mut)">
+              Toque em qualquer linha no mapa para ver o nome da via.
+            </div>
           </div>
-          <div id="radar-osm-status" class="sub" style="font-size:11px;margin-top:4px;color:var(--mut)">
-            Mapa interativo pronto · arraste ou dê zoom para explorar Floripa.
-          </div>
-        </div>
 
-        <!-- MICROCLIMAS DA ILHA AGORA -->
-        <div class="card" id="radar-microclimates">
-          <div class="lbl">Microclimas de Floripa · Agora</div>
-          <div class="sub">Carregando vento e chuva das 7 regiões da Ilha…</div>
-        </div>
-
-        <!-- OLHO NA ILHA: CÂMERAS AO VIVO -->
-        <div class="card">
-          <div class="lbl">Olho na Ilha · Câmeras ao Vivo</div>
-          <div class="sub" style="margin-bottom:10px">
-            Confira com o próprio olho se o céu abriu, se o asfalto secou ou o movimento na orla:
-          </div>
-          <div class="cam-list">
-            ${(Config.CAMERAS_FLORIPA || []).map(cam => `
-              <a class="cam-item" href="${esc(cam.url)}" target="_blank" rel="noopener noreferrer">
-                <div class="cam-info">
-                  <b>${esc(cam.nome)}</b>
-                  <span>${esc(cam.regiao)}</span>
-                </div>
-                <span class="tag" style="margin:0;flex:none">${esc(cam.tipo)}</span>
-              </a>
-            `).join('')}
+          <!-- Rodapé contextual do modo VENTO -->
+          <div id="radar-panel-wind" hidden>
+            <div class="chart-legend" style="margin-top:10px">
+              <span><i class="lg-sq bom"></i> Calmo</span>
+              <span><i class="lg-sq ok"></i> Atenção</span>
+              <span><i class="lg-sq ruim"></i> Forte</span>
+            </div>
+            <div class="sub" style="font-size:11.5px;margin-top:6px;color:var(--mut)">
+              Setas apontam para onde o vento sopra (km/h). Toque em uma seta para ver rajadas e chuva.
+            </div>
           </div>
         </div>
       `;
     }
 
-    this.renderMicroclimates();
     if (this.map && this.userMarker) {
       this.userMarker.setLatLng([config.lat, config.lng]);
     }
   },
 
   initMap() {
-    if (typeof L === 'undefined') {
-      const st = window.FloripaVelo.Utils.$('#radar-osm-status');
-      if (st) st.textContent = 'Mapa indisponível offline. Conecte-se à internet para carregar o radar.';
-      return;
-    }
+    if (typeof L === 'undefined') return;
 
     const config = window.FloripaVelo.State.config || window.FloripaVelo.Config.DEFAULT_USER_CONFIG;
     this.map = L.map('radar-map', {
@@ -153,17 +132,15 @@ window.FloripaVelo.Views.Radar = {
       attributionControl: true
     });
 
-    // Mapa base 100% gratuito sem API key (OpenStreetMap estilizado em monocromático papel via CSS)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap',
       maxZoom: 19,
       className: 'base-tiles-mono'
     }).addTo(this.map);
 
-    this.bikeGroup = L.layerGroup().addTo(this.map);
-    this.windGroup = L.layerGroup().addTo(this.map);
+    this.bikeGroup = L.layerGroup();
+    this.windGroup = L.layerGroup();
 
-    // Marcador do ponto de partida do usuário
     const userIcon = L.divIcon({
       className: 'user-pin-wrap',
       html: `<div class="user-pin">VOCÊ</div>`,
@@ -172,9 +149,9 @@ window.FloripaVelo.Views.Radar = {
     });
     this.userMarker = L.marker([config.lat, config.lng], { icon: userIcon, zIndexOffset: 800 }).addTo(this.map);
 
-    // Carrega as 3 camadas ao vivo em paralelo
+    // Prepara ciclovias em background e aplica o modo ativo limpo
     this.drawBaseBikeLanes();
-    this.loadOsmBikeLanes();
+    this.applyActiveMode();
     this.refreshLiveLayers(false);
   },
 
@@ -185,50 +162,53 @@ window.FloripaVelo.Views.Radar = {
     }
   },
 
-  focusRegion(lat, lng) {
-    if (this.map) {
-      this.map.flyTo([lat, lng], 13, { duration: 0.6 });
-      const view = window.FloripaVelo.Utils.$('#v-radar');
-      if (view) view.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+  setMode(mode) {
+    if (this.activeMode === mode) return;
+    this.activeMode = mode;
+    this.applyActiveMode();
   },
 
-  toggleLayer(name) {
-    this.layers[name] = !this.layers[name];
-    const btn = window.FloripaVelo.Utils.$(`#rt-${name}`);
-    if (btn) btn.classList.toggle('on', this.layers[name]);
+  applyActiveMode() {
+    const Utils = window.FloripaVelo.Utils;
+    ['rain', 'bikes', 'wind'].forEach(m => {
+      const btn = Utils.$(`#rt-${m}`);
+      const panel = Utils.$(`#radar-panel-${m}`);
+      if (btn) btn.classList.toggle('on', m === this.activeMode);
+      if (panel) panel.hidden = m !== this.activeMode;
+    });
 
     if (!this.map) return;
 
-    if (name === 'rain') {
-      const animBar = window.FloripaVelo.Utils.$('#radar-anim-bar');
-      if (animBar) animBar.style.display = this.layers.rain ? 'flex' : 'none';
-      if (!this.layers.rain) {
-        this.stopPlay();
-        Object.values(this.rainTileLayers).forEach(tl => tl.setOpacity(0));
-      } else if (this.rainFrames.length) {
-        this.setFrame(this.currentFrameIdx);
-      } else {
-        this.loadRainViewer();
-      }
-    } else if (name === 'bikes') {
-      if (this.layers.bikes) this.bikeGroup.addTo(this.map);
-      else this.map.removeLayer(this.bikeGroup);
-    } else if (name === 'wind') {
-      if (this.layers.wind) this.windGroup.addTo(this.map);
-      else this.map.removeLayer(this.windGroup);
+    // 1. Limpa todas as camadas antes de exibir só a ativa
+    this.stopPlay();
+    Object.values(this.rainTileLayers).forEach(tl => tl.setOpacity(0));
+    if (this.bikeGroup && this.map.hasLayer(this.bikeGroup)) this.map.removeLayer(this.bikeGroup);
+    if (this.windGroup && this.map.hasLayer(this.windGroup)) this.map.removeLayer(this.windGroup);
+
+    // 2. Exibe exclusivamente a camada escolhida
+    if (this.activeMode === 'rain') {
+      if (this.rainFrames.length) this.setFrame(this.currentFrameIdx);
+      else this.loadRainViewer();
+    } else if (this.activeMode === 'bikes') {
+      this.bikeGroup.addTo(this.map);
+      if (!this.osmLoaded) this.loadOsmBikeLanes();
+    } else if (this.activeMode === 'wind') {
+      this.windGroup.addTo(this.map);
+      if (!this.islandData.length) this.loadIslandWind(false);
     }
   },
 
   async refreshLiveLayers(force = false) {
-    await Promise.all([
-      this.loadRainViewer(),
-      this.loadIslandWind(force)
-    ]);
+    if (this.activeMode === 'rain' || !this.rainFrames.length) {
+      await this.loadRainViewer();
+    }
+    if (this.activeMode === 'wind' || force) {
+      await this.loadIslandWind(force);
+    }
   },
 
   // ==========================================================================
-  // 1. RADAR DE CHUVA AO VIVO (RAINVIEWER FREE TIER 2026: past 2h, scheme 2, maxNativeZoom 7)
+  // MODO 1: CHUVA AO VIVO (RAINVIEWER PAST 2H)
   // ==========================================================================
   async loadRainViewer() {
     const lbl = window.FloripaVelo.Utils.$('#radar-time-lbl');
@@ -238,7 +218,6 @@ window.FloripaVelo.Views.Radar = {
       const data = await res.json();
 
       this.stopPlay();
-      // Remove layers anteriores se existirem
       Object.values(this.rainTileLayers).forEach(tl => {
         if (this.map) this.map.removeLayer(tl);
       });
@@ -246,7 +225,7 @@ window.FloripaVelo.Views.Radar = {
 
       this.rainHost = data.host || 'https://tilecache.rainviewer.com';
       const past = (data.radar && data.radar.past) || [];
-      this.rainFrames = past.slice(-12); // últimas ~2 horas de 10 em 10 min
+      this.rainFrames = past.slice(-12);
 
       const slider = window.FloripaVelo.Utils.$('#radar-slider');
       if (!this.rainFrames.length) {
@@ -262,7 +241,6 @@ window.FloripaVelo.Views.Radar = {
 
       this.setFrame(this.rainFrames.length - 1);
     } catch (e) {
-      console.warn('Erro ao carregar radar RainViewer:', e);
       if (lbl) lbl.textContent = 'Radar offline';
     }
   },
@@ -284,15 +262,13 @@ window.FloripaVelo.Views.Radar = {
       lbl.textContent = `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}${isLatest ? ' · AGORA' : ''}`;
     }
 
-    if (!this.layers.rain) return;
+    if (this.activeMode !== 'rain') return;
 
-    // Esconde os outros frames e exibe o atual (zero piscada!)
     Object.keys(this.rainTileLayers).forEach(k => {
       this.rainTileLayers[k].setOpacity(+k === safeIdx ? 0.65 : 0);
     });
 
     if (!this.rainTileLayers[safeIdx]) {
-      // Esquema 2 (Universal Blue) + PNG + maxNativeZoom: 7 (regra gratuita RainViewer 2026)
       const tileUrl = `${this.rainHost}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`;
       const tl = L.tileLayer(tileUrl, {
         tileSize: 256,
@@ -312,12 +288,11 @@ window.FloripaVelo.Views.Radar = {
       this.stopPlay();
     } else {
       if (!this.rainFrames.length) return;
-      if (!this.layers.rain) this.toggleLayer('rain');
+      if (this.activeMode !== 'rain') this.setMode('rain');
       this.isPlaying = true;
       const btn = window.FloripaVelo.Utils.$('#radar-play-btn');
       if (btn) btn.textContent = 'Pausar';
 
-      // Começa do início das últimas 2h se estiver no último frame
       if (this.currentFrameIdx >= this.rainFrames.length - 1) {
         this.setFrame(0);
       }
@@ -340,7 +315,7 @@ window.FloripaVelo.Views.Radar = {
   },
 
   // ==========================================================================
-  // 2. CICLOVIAS REAIS DE FLORIPA (BASE IMEDIATA + UPGRADE OVERPASS OSM)
+  // MODO 2: CICLOVIAS REAIS DE FLORIPA (BASE + OVERPASS OSM)
   // ==========================================================================
   drawBikeSegments(segments) {
     if (!this.bikeGroup) return;
@@ -352,30 +327,12 @@ window.FloripaVelo.Views.Radar = {
       const isSeg = seg.tipo === 'segregada';
 
       if (isSeg) {
-        // Borda escura para contraste suíço sobre o mapa claro
-        L.polyline(seg.coords, {
-          color: '#0B0B0B',
-          weight: 6,
-          opacity: 0.85,
-          lineCap: 'round'
-        }).addTo(this.bikeGroup);
-
-        L.polyline(seg.coords, {
-          color: '#A8E000',
-          weight: 3.5,
-          opacity: 1,
-          lineCap: 'round'
-        })
+        L.polyline(seg.coords, { color: '#0B0B0B', weight: 6, opacity: 0.85, lineCap: 'round' }).addTo(this.bikeGroup);
+        L.polyline(seg.coords, { color: '#A8E000', weight: 3.5, opacity: 1, lineCap: 'round' })
           .bindPopup(`<b>${esc(seg.nome || 'Ciclovia segregada')}</b><br>Pista dedicada para bicicletas`)
           .addTo(this.bikeGroup);
       } else {
-        L.polyline(seg.coords, {
-          color: '#FF4D00',
-          weight: 3,
-          opacity: 0.9,
-          dashArray: '6, 5',
-          lineCap: 'round'
-        })
+        L.polyline(seg.coords, { color: '#FF4D00', weight: 3, opacity: 0.9, dashArray: '6, 5', lineCap: 'round' })
           .bindPopup(`<b>${esc(seg.nome || 'Ciclofaixa / Compartilhada')}</b><br>Atenção redobrada com trânsito`)
           .addTo(this.bikeGroup);
       }
@@ -383,15 +340,13 @@ window.FloripaVelo.Views.Radar = {
   },
 
   drawBaseBikeLanes() {
-    const base = window.FloripaVelo.Config.CICLOVIAS_BASE_FLORIPA || [];
-    this.drawBikeSegments(base);
+    this.drawBikeSegments(window.FloripaVelo.Config.CICLOVIAS_BASE_FLORIPA || []);
   },
 
   async loadOsmBikeLanes() {
     const statusEl = window.FloripaVelo.Utils.$('#radar-osm-status');
     const CACHE_KEY = 'fv_osm_bikes_v1';
 
-    // 1. Verifica cache local de 7 dias
     try {
       const raw = localStorage.getItem(CACHE_KEY);
       if (raw) {
@@ -406,8 +361,7 @@ window.FloripaVelo.Views.Radar = {
       }
     } catch (e) {}
 
-    // 2. Consulta Overpass API em segundo plano (Florianópolis + São José)
-    if (statusEl) statusEl.textContent = 'Carregando malha completa de ciclovias de Floripa (OpenStreetMap)…';
+    if (statusEl) statusEl.textContent = 'Carregando malha completa de ciclovias (OpenStreetMap)…';
 
     const query = `
       [out:json][timeout:18];
@@ -432,7 +386,6 @@ window.FloripaVelo.Views.Radar = {
         .map(el => {
           const tags = el.tags || {};
           const isSeg = tags.highway === 'cycleway' || tags.cycleway === 'track';
-          // Compacta coordenadas mantendo precisão de ~11m (4 casas decimais)
           const coords = el.geometry.map(pt => [+pt.lat.toFixed(4), +pt.lon.toFixed(4)]);
           return {
             nome: tags.name || (isSeg ? 'Ciclovia segregada' : 'Ciclofaixa'),
@@ -447,7 +400,6 @@ window.FloripaVelo.Views.Radar = {
         this.drawBikeSegments(ways);
         try {
           let payload = JSON.stringify({ t: Date.now(), items: ways });
-          // Guarda contra limite do localStorage no Safari iOS (~5 MB)
           if (payload.length > 650000) {
             const thinned = ways.map(w => ({
               ...w,
@@ -460,22 +412,19 @@ window.FloripaVelo.Views.Radar = {
           }
         } catch (e) {}
         if (statusEl) statusEl.textContent = `Malha cicloviária real de Floripa carregada (${ways.length} trechos OSM).`;
-      } else if (statusEl) {
-        statusEl.textContent = 'Exibindo principais ciclovias de Floripa.';
       }
     } catch (e) {
-      if (statusEl) statusEl.textContent = 'Exibindo principais corredores cicloviários de Floripa.';
+      if (statusEl) statusEl.textContent = 'Exibindo principais ciclovias de Floripa.';
     }
   },
 
   // ==========================================================================
-  // 3. VENTO AO VIVO NA ILHA + RANKING DE MICROCLIMAS
+  // MODO 3: VENTO AO VIVO NO MAPA
   // ==========================================================================
   async loadIslandWind(force = false) {
     const items = await window.FloripaVelo.Weather.fetchIslandMicroclimates(force);
     this.islandData = items;
     this.renderWindMarkers();
-    this.renderMicroclimates();
   },
 
   renderWindMarkers() {
@@ -485,7 +434,6 @@ window.FloripaVelo.Views.Radar = {
 
     this.islandData.forEach(reg => {
       const dirShort = Utils.getWindDirectionShort(reg.d);
-      // Seta aponta para onde o vento está soprando (d + 180)
       const iconHtml = `
         <div class="wind-badge ${reg.status}">
           <svg viewBox="0 0 24 24" class="wind-arr" style="transform:rotate(${reg.d + 180}deg)">
@@ -511,46 +459,5 @@ window.FloripaVelo.Views.Radar = {
         )
         .addTo(this.windGroup);
     });
-  },
-
-  renderMicroclimates() {
-    const box = window.FloripaVelo.Utils.$('#radar-microclimates');
-    if (!box) return;
-    const Utils = window.FloripaVelo.Utils;
-    const { esc } = Utils;
-
-    if (!this.islandData || !this.islandData.length) {
-      box.innerHTML = `
-        <div class="lbl">Microclimas de Floripa · Agora</div>
-        <div class="sub">Carregando condições ao vivo das 7 regiões da Ilha…</div>
-      `;
-      return;
-    }
-
-    const sorted = [...this.islandData].sort((a, b) => a.score - b.score);
-    const pillLbl = { bom: 'Bom', ok: 'Atenção', ruim: 'Evite' };
-
-    box.innerHTML = `
-      <div class="lbl">Onde na Ilha está melhor agora?</div>
-      <div class="sub" style="margin-bottom:10px">
-        Ranking ao vivo das 7 regiões de Floripa. Toque em uma região para focar no mapa acima:
-      </div>
-      ${sorted.map((reg, idx) => `
-        <button type="button" class="micro-row" onclick="window.FloripaVelo.Views.Radar.focusRegion(${reg.lat}, ${reg.lng})">
-          <div class="micro-left">
-            <div class="micro-name">
-              <span class="micro-rank">${idx + 1}</span>
-              <b>${esc(reg.nome)}</b>
-            </div>
-            <div class="micro-meta">
-              Vento <b>${reg.v} km/h ${Utils.getWindDirectionShort(reg.d)}</b>
-              · Chuva ${reg.p}%
-              · ${reg.sens}°
-            </div>
-          </div>
-          <span class="pill ${reg.status}" style="margin:0;padding:4px 8px;font-size:9.5px">${pillLbl[reg.status]}</span>
-        </button>
-      `).join('')}
-    `;
   }
 };

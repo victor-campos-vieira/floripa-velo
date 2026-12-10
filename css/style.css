@@ -1554,6 +1554,10 @@ input.sm {
   z-index: 1;
 }
 
+.radar-map-tall {
+  height: 440px;
+}
+
 .radar-center-btn {
   position: absolute;
   right: 10px;
