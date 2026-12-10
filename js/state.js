@@ -1,6 +1,7 @@
 /**
  * ============================================================================
  * FLORIPA VELO - GERENCIADOR DE ESTADO & ARMAZENAMENTO LOCAL (LOCALSTORAGE)
+ * Enxuto e focado: Perfil/Local, Destinos, Agenda opcional, Cache Clima e Garmin/Intervals.icu
  * ============================================================================
  */
 
@@ -9,21 +10,18 @@ window.FloripaVelo = window.FloripaVelo || {};
 window.FloripaVelo.State = (() => {
   const STORAGE_KEYS = {
     CONFIG: 'fv2_cfg',
-    COMPLETED: 'fv2_feitos',
     DESTINATIONS: 'fv2_destinos',
     SCHEDULE: 'fv2_agenda',
-    BIKE: 'fv2_bike',
     WEATHER: 'fv3_wx',
-    CHECKLIST: 'fv_checklist'
+    GARMIN_CFG: 'fv_garmin_cfg',
+    GARMIN_DATA: 'fv_garmin_data'
   };
 
-  // Funções de leitura segura do LocalStorage
   const loadItem = (key, fallback) => {
     try {
       const data = localStorage.getItem(key);
       return data != null ? JSON.parse(data) : fallback;
     } catch (e) {
-      console.error(`Erro ao carregar chave ${key}:`, e);
       return fallback;
     }
   };
@@ -31,21 +29,18 @@ window.FloripaVelo.State = (() => {
   const saveItem = (key, value) => {
     try {
       localStorage.setItem(key, JSON.stringify(value));
-    } catch (e) {
-      console.error(`Erro ao salvar chave ${key}:`, e);
-    }
+    } catch (e) {}
   };
 
-  // Carrega estado inicial
   const config = loadItem(STORAGE_KEYS.CONFIG, null);
-  const completedRides = loadItem(STORAGE_KEYS.COMPLETED, []);
   let destinations = loadItem(STORAGE_KEYS.DESTINATIONS, []);
   let schedule = loadItem(STORAGE_KEYS.SCHEDULE, []);
-  const bike = loadItem(STORAGE_KEYS.BIKE, {
-    extra: 0,
-    itens: window.FloripaVelo.Config.DEFAULT_BIKE_ITEMS
+  const garminConfig = loadItem(STORAGE_KEYS.GARMIN_CFG, {
+    workerUrl: '',
+    pin: '',
+    previewMode: false
   });
-  const checklist = loadItem(STORAGE_KEYS.CHECKLIST, {});
+  const garminData = loadItem(STORAGE_KEYS.GARMIN_DATA, null);
 
   // Filtra itens agendados no passado
   const today = window.FloripaVelo.Utils.todayDateString();
@@ -54,7 +49,6 @@ window.FloripaVelo.State = (() => {
     ...item
   }));
 
-  // Enriquecer destinos salvos antigos com metadados atualizados dos presets (infra, movimento, iluminação)
   const presetsList = window.FloripaVelo.Config.PRESET_DESTINATIONS || [];
   const enrichFromPreset = dest => {
     const match = presetsList.find(p =>
@@ -74,70 +68,69 @@ window.FloripaVelo.State = (() => {
     };
   };
 
-  // Se destinos estiver vazio e já houver configuração, pré-carrega os 4 corredores seguros de Floripa
+  const buildDefaultCorridors = () => presetsList
+    .filter(p => p.corredorSeguro)
+    .map(p => ({
+      id: window.FloripaVelo.Utils.uid(),
+      presetId: p.id,
+      nome: p.nome,
+      lat: p.lat,
+      lng: p.lng,
+      ref: p.ref,
+      infra: p.infra,
+      movimento: p.movimento,
+      iluminada: p.iluminada,
+      notaNoite: p.notaNoite,
+      notaDomingo: p.notaDomingo
+    }));
+
   if (destinations.length === 0 && config) {
-    destinations = presetsList
-      .filter(p => p.corredorSeguro)
-      .map(p => ({
-        id: window.FloripaVelo.Utils.uid(),
-        presetId: p.id,
-        nome: p.nome,
-        lat: p.lat,
-        lng: p.lng,
-        ref: p.ref,
-        infra: p.infra,
-        movimento: p.movimento,
-        iluminada: p.iluminada,
-        notaNoite: p.notaNoite,
-        notaDomingo: p.notaDomingo
-      }));
+    destinations = buildDefaultCorridors();
   } else if (destinations.length > 0) {
     destinations = destinations.map(enrichFromPreset);
   }
 
-  // Carrega cache do clima existente para abertura instantânea
+  // Hidrata cache local do clima para abertura instantânea
   const weatherCache = loadItem(STORAGE_KEYS.WEATHER, null);
   const initialWeather = (weatherCache && weatherCache.d && config &&
     weatherCache.k === (config.lat.toFixed(2) + config.lng.toFixed(2)))
     ? weatherCache.d
     : null;
 
-  // Objeto de estado reativo
-  const state = {
+  return {
     config,
-    completedRides,
+    completedRides: [], // mantido vazio p/ compatibilidade com Training.suggestWeeklyPlan
     destinations,
     schedule,
-    bike,
     weather: initialWeather,
     weatherCache,
-    checklist,
+    garminConfig,
+    garminData,
 
-    // Salvar todo o estado no localStorage
+    ensureDefaultDestinations() {
+      if (!this.destinations || this.destinations.length === 0) {
+        this.destinations = buildDefaultCorridors();
+      }
+    },
+
     save() {
       saveItem(STORAGE_KEYS.CONFIG, this.config);
-      saveItem(STORAGE_KEYS.COMPLETED, this.completedRides);
       saveItem(STORAGE_KEYS.DESTINATIONS, this.destinations);
       saveItem(STORAGE_KEYS.SCHEDULE, this.schedule);
-      saveItem(STORAGE_KEYS.BIKE, this.bike);
-      saveItem(STORAGE_KEYS.CHECKLIST, this.checklist);
+      saveItem(STORAGE_KEYS.GARMIN_CFG, this.garminConfig);
     },
 
-    // Total de quilometragem da bicicleta
-    getTotalBikeKm() {
-      const ridesTotal = this.completedRides.reduce((acc, ride) => acc + (+ride.km || 0), 0);
-      return ridesTotal + (+this.bike.extra || 0);
+    saveGarminData(data) {
+      this.garminData = data;
+      saveItem(STORAGE_KEYS.GARMIN_DATA, data);
     },
 
-    // Apagar todos os dados e reiniciar
     resetAll() {
       Object.values(STORAGE_KEYS).forEach(key => localStorage.removeItem(key));
-      // Limpeza de chaves legadas também
-      localStorage.removeItem('fv2_wx');
-      localStorage.removeItem('fv2_ck');
+      ['fv2_feitos', 'fv2_bike', 'fv_checklist', 'fv2_wx', 'fv2_ck', 'fv_osm_bikes_v1'].forEach(k => {
+        localStorage.removeItem(k);
+      });
       location.reload();
     }
   };
-
-  return state;
 })();

@@ -1,46 +1,24 @@
 /**
  * ============================================================================
- * FLORIPA VELO - CONFIGURAÇÕES & DADOS GERAIS
+ * FLORIPA VELO - CONFIGURAÇÕES, CORREDORES DE FLORIPA & PASSAPORTE DA ILHA
  * ============================================================================
  */
 
 window.FloripaVelo = window.FloripaVelo || {};
 
 window.FloripaVelo.Config = {
-  // Configuração padrão do perfil do iniciante
+  // Configuração padrão do perfil
   DEFAULT_USER_CONFIG: {
     nome: 'Beira-Mar Norte',
     lat: -27.5865,
     lng: -48.5440,
-    dias: 3,         // Dias na semana
-    meta: 30,        // Meta inicial amigável (30 km)
-    L: 10,           // Distância base do longão (iniciante)
-    vel: 18          // Velocidade média em km/h (realista para iniciante)
+    dias: 3,
+    meta: 30,
+    L: 10,
+    vel: 18
   },
 
-  // Itens padrão de manutenção da bicicleta
-  DEFAULT_BIKE_ITEMS: [
-    {
-      id: 'bk_lube',
-      nome: 'Lubrificar a corrente (óleo específico para bike)',
-      cada: 150, // a cada 150 km em Floripa (maresia exige cuidado!)
-      ult: null
-    },
-    {
-      id: 'bk_freios',
-      nome: 'Checar freios, pressão e desgaste dos pneus',
-      cada: 300,
-      ult: null
-    },
-    {
-      id: 'bk_revisao',
-      nome: 'Revisão completa e lubrificação na oficina',
-      cada: 1200,
-      ult: null
-    }
-  ],
-
-  // Destinos populares e icônicos de Floripa pré-catalogados
+  // Destinos e corredores cicláveis de Floripa
   PRESET_DESTINATIONS: [
     {
       id: 'preset_bm_norte',
@@ -48,7 +26,7 @@ window.FloripaVelo.Config = {
       lat: -27.5850,
       lng: -48.5300,
       ref: 'Avenida Beira-Mar Norte, Centro / Agronômica',
-      desc: '100% plano, ciclovia contínua, ampla e segura. O melhor lugar para começar.',
+      desc: '100% plano, ciclovia contínua, ampla e segura.',
       dificuldade: 'Iniciante (Plano)',
       infra: '100% Ciclovia segregada',
       movimento: 'Vazia das 06h às 08h · Cheia após 09h aos domingos',
@@ -63,7 +41,7 @@ window.FloripaVelo.Config = {
       lat: -27.5939,
       lng: -48.5659,
       ref: 'Parque da Luz / Ponte Hercílio Luz',
-      desc: 'Visual incrível, ciclovia na ponte. Atenção ao vento na travessia e pedestres.',
+      desc: 'Ciclovia na ponte. Atenção ao vento na travessia e pedestres.',
       dificuldade: 'Iniciante (Leve)',
       infra: 'Ciclovia + Passarela',
       movimento: 'Movimentada com pedestres nos fins de semana',
@@ -78,7 +56,7 @@ window.FloripaVelo.Config = {
       lat: -27.5880,
       lng: -48.5830,
       ref: 'Beira-Mar Continental, Estreito',
-      desc: 'Ciclovia larga, asfalto liso, plano e menos muvuca nos dias de semana.',
+      desc: 'Ciclovia larga, asfalto liso, plano e menos muvuca.',
       dificuldade: 'Iniciante (Plano)',
       infra: '100% Ciclovia segregada',
       movimento: 'Tranquila quase sempre · Movimento moderado no fim de tarde',
@@ -93,7 +71,7 @@ window.FloripaVelo.Config = {
       lat: -27.6680,
       lng: -48.5440,
       ref: 'Via Expressa Sul / Carianos / Aeroporto Floripa',
-      desc: 'Retão plano de longa extensão. Excelente para ritmo, mas descampado ao vento.',
+      desc: 'Retão plano de longa extensão. Excelente para ritmo, descampado ao vento.',
       dificuldade: 'Moderado (Exposto ao vento)',
       infra: 'Ciclovia + Ciclofaixa',
       movimento: 'Livre e rápida · Pouquíssimos pedestres',
@@ -108,7 +86,7 @@ window.FloripaVelo.Config = {
       lat: -27.5050,
       lng: -48.5190,
       ref: 'Santo Antônio de Lisboa, Norte da Ilha',
-      desc: 'Trecho gastronômico e pôr do sol clássico. Asfalto compartilhado com carros em partes.',
+      desc: 'Trecho gastronômico e pôr do sol clássico. Asfalto compartilhado em partes.',
       dificuldade: 'Moderado (Tráfego)',
       infra: 'Ciclofaixa + Tráfego misto',
       movimento: 'Evite fins de semana à tarde (fila de carros)',
@@ -122,7 +100,7 @@ window.FloripaVelo.Config = {
       lat: -27.6890,
       lng: -48.4820,
       ref: 'Campeche, Sul da Ilha',
-      desc: 'Acesso pelo Sul. Cuidado com o retorno se bater o Vento Sul!',
+      desc: 'Acesso pelo Sul. Cuidado com o retorno se bater Vento Sul.',
       dificuldade: 'Moderado / Longo',
       infra: 'Trecho rodoviário parcial',
       movimento: 'Tráfego intenso de carros em horário de pico',
@@ -136,7 +114,7 @@ window.FloripaVelo.Config = {
       lat: -27.6040,
       lng: -48.4680,
       ref: 'Lagoa da Conceição',
-      desc: 'Alerta de morro! Subir o Morro da Lagoa exige marcha muito leve ou empurrar a bike.',
+      desc: 'Subir o Morro da Lagoa exige marcha muito leve.',
       dificuldade: 'Difícil (Subida forte)',
       infra: 'Atenção: Rodovia sem ciclovia',
       movimento: 'Trânsito pesado de veículos e curvas cegas',
@@ -170,25 +148,20 @@ window.FloripaVelo.Config = {
       };
     }
 
-    // Vento relevante (>= 8 km/h): traduz para corredores reais da Ilha
     const norm = ((windDirDeg % 360) + 360) % 360;
     let corridorHint = '';
 
     if (norm >= 337.5 || norm < 67.5) {
-      // Norte / Nordeste (clássico Nordestão em Floripa)
       corridorHint = isNight
         ? 'Comece na Beira-Mar Norte sentido Koxixo\'s/Titri (contra o vento) e volte fácil para o Centro/Trapiche.'
         : 'Nordeste/Norte favorece sair sentido Koxixo\'s, Agronômica ou Norte da Ilha na ida para voltar empurrado.';
     } else if (norm >= 67.5 && norm < 135) {
-      // Leste / Sudeste
       corridorHint = 'Vento entrando do Leste: na Beira-Mar Norte pega levemente de lado/frente sentido Agronômica; na Ponte Hercílio Luz, segure firme o guidão.';
     } else if (norm >= 135 && norm < 225) {
-      // Sul / Sudoeste (clássico Vento Sul em Floripa)
       corridorHint = isNight
         ? 'Vento Sul forte esfria rápido. Fique na Beira-Mar Norte (indo sentido Centro/Ponte na ida) e use corta-vento.'
         : 'Vento Sul favorece sair sentido Via Expressa Sul / Aeroporto na ida (contra o vento descansado) e voltar voando para o Centro.';
     } else {
-      // Oeste / Noroeste
       corridorHint = 'Vento de Oeste favorece cruzar a Ponte Hercílio Luz rumo à Beira-Mar Continental na ida e voltar para a Ilha com o vento nas costas.';
     }
 
@@ -200,142 +173,57 @@ window.FloripaVelo.Config = {
     };
   },
 
-  // Planos de Ação e Rotas Detalhadas em Floripa
-  PLANOS_ROTAS_FLORIPA: [
-    {
-      id: 'plano_iniciante_beiramar',
-      titulo: 'Plano 1: O Batismo Seguro na Beira-Mar',
-      destLat: -27.5850,
-      destLng: -48.5300,
-      baseKmIda: 5.5,
-      altimetria: 'Plano total (0 m de subida)',
-      infra: '100% Ciclovia segregada',
-      nivel: 'Iniciante absoluto',
-      movimento: 'Vazia das 06h às 08h30 · Movimentada aos domingos (caminhantes e crianças)',
-      trajeto: 'Ciclovia da Beira-Mar Norte: Trapiche ➔ Koxixo\'s / Titri ➔ Retorno',
-      dica: 'Asfalto liso e plano. Reduza o ritmo nos cruzamentos com acessos de estacionamento e postos.'
-    },
-    {
-      id: 'plano_travessia_pontes',
-      titulo: 'Plano 2: Cruzando a Ponte Hercílio Luz',
-      destLat: -27.5880,
-      destLng: -48.5830,
-      baseKmIda: 7.5,
-      altimetria: 'Rampa suave de acesso à ponte (~40 m)',
-      infra: 'Ciclovia + Passarela da Ponte',
-      nivel: 'Iniciante / Confiança',
-      movimento: 'Tranquila nos dias úteis · Bastante movimento de pedestres e fotos nos fins de semana',
-      trajeto: 'Beira-Mar Norte ➔ Parque da Luz ➔ Ponte Hercílio Luz ➔ Beira-Mar Continental ➔ Retorno',
-      dica: 'Atenção ao vento no vão central da ponte. Cruze as juntas metálicas de dilatação sempre reto (perpendicular), nunca na diagonal para o pneu não escorregar.'
-    },
-    {
-      id: 'plano_expressa_sul',
-      titulo: 'Plano 3: O Desafio do Aeroporto (Via Expressa Sul ➔ Boulevard 14/32)',
-      destLat: -27.6680,
-      destLng: -48.5440,
-      baseKmIda: 16.5,
-      altimetria: 'Predominantemente plano (~35 m)',
-      infra: 'Ciclovia segregada + Ciclofaixa',
-      nivel: 'Evolução / Ritmo',
-      movimento: 'Livre e rápida na Via Expressa Sul · Atenção nos cruzamentos do Trevo da Seta',
-      trajeto: 'Centro / Beira-Mar ➔ Via Expressa Sul ➔ Trevo da Seta / Carianos ➔ Boulevard 14/32',
-      segmentos: [
-        {
-          nome: 'Trecho 1: Via Expressa Sul (~5,5 km)',
-          infra: '100% ciclovia segregada',
-          desc: 'Asfalto contínuo no canteiro da rodovia, totalmente separado dos carros. Retão livre para manter cadência.'
-        },
-        {
-          nome: 'Trecho 2: Transição Trevo da Seta / Carianos (~2,5 km)',
-          infra: 'Ciclofaixa pintada & calçada compartilhada',
-          desc: 'Atenção redobrada: não é pista segregada! Cruzamento com semáforos, entradas de postos e trânsito do Trevo da Seta.'
-        },
-        {
-          nome: 'Trecho 3: Acesso ao Novo Aeroporto (~8,5 km)',
-          infra: 'Ciclovia segregada nova',
-          desc: 'Pista nova asfaltada e segregada ao lado da nova rodovia até o Boulevard 14/32 do Floripa Airport.'
-        }
-      ],
-      dicaIniciante: 'Opção curta: se 33 km for muito para o seu momento, pedale apenas o Trecho 1 (Via Expressa Sul até o Trevo da Seta) e retorne (~11 km total), aproveitando 100% de ciclovia protegida sem entrar no trânsito compartilhado.',
-      dicaVento: 'Pista totalmente descampada. Se o vento sul estiver acima de 20 km/h, o retorno do aeroporto para o Centro será duríssimo. Verifique o vento antes de sair!'
+  // Gera rumos dinâmicos para a calculadora "Que horas dar meia-volta?" com base no bairro de origem
+  getTurnaroundOptions(config, destinations) {
+    const Utils = window.FloripaVelo.Utils;
+    if (!config || !config.lat || !config.lng) {
+      return [
+        { id: 'dir_n', label: 'Rumo ao Norte (N)', bearing: 0 },
+        { id: 'dir_l', label: 'Rumo ao Leste (L)', bearing: 90 },
+        { id: 'dir_s', label: 'Rumo ao Sul (S)', bearing: 180 },
+        { id: 'dir_o', label: 'Rumo ao Oeste (O)', bearing: 270 }
+      ];
     }
-  ],
 
-  // Pontos de Apoio Gratuitos em Floripa (Água Potável & Banheiro)
-  PONTOS_APOIO_FLORIPA: [
-    {
-      id: 'apoio_trapiche',
-      nome: 'Trapiche da Beira-Mar Norte',
-      lat: -27.5852,
-      lng: -48.5520,
-      servicos: 'Água gelada & Banheiro limpo gratuito',
-      desc: 'Base da Guarda Municipal e área de quadras. Bebedouros públicos acessíveis e banheiros mantidos pela Prefeitura.'
-    },
-    {
-      id: 'apoio_koxixos',
-      nome: 'Koxixo\'s (Beira-Mar Norte)',
-      lat: -27.5850,
-      lng: -48.5300,
-      servicos: 'Bebedouro público & Quiosques',
-      desc: 'Bebedouro no bolsão central e suporte nos quiosques da orla. Ponto de encontro tradicional de ciclistas.'
-    },
-    {
-      id: 'apoio_parque_luz',
-      nome: 'Parque da Luz (Cabeceira da Ponte)',
-      lat: -27.5939,
-      lng: -48.5659,
-      servicos: 'Banheiros públicos & Bebedouro',
-      desc: 'Parque arborizado na cabeceira insular da Ponte Hercílio Luz. Ótima parada antes ou depois de cruzar a ponte.'
-    },
-    {
-      id: 'apoio_continental',
-      nome: 'Beira-Mar Continental (Estreito)',
-      lat: -27.5880,
-      lng: -48.5830,
-      servicos: 'Sanitários públicos & Ponto de apoio',
-      desc: 'Sanitários municipais ao lado das quadras de areia e playground da Beira-Mar Continental.'
-    },
-    {
-      id: 'apoio_boulevard',
-      nome: 'Boulevard 14/32 (Aeroporto Floripa)',
-      lat: -27.6680,
-      lng: -48.5440,
-      servicos: 'Oásis do ciclista: água, banheiros climatizados e mesas',
-      desc: 'Espaço aberto ao público 24h, banheiros impecáveis, bebedouros, segurança patrimonial e praça com sombra.'
-    }
-  ],
+    const origin = [config.lat, config.lng];
+    const candidates = [
+      ...(destinations || []),
+      ...this.PRESET_DESTINATIONS.filter(p => p.corredorSeguro)
+    ];
 
-  // Guia de Emergência: O que fazer na Virada Repentina de Vento Sul
-  DICAS_VENTO_SUL: [
-    {
-      titulo: '1. Alivie a marcha imediatamente',
-      texto: 'Não lute contra o vento empurrando marcha pesada. Coloque na marcha mais leve da bike e gire as pernas soltas (80-90 RPM). Isso protege os joelhos e poupa o músculo da fadiga prematura.'
-    },
-    {
-      titulo: '2. Baixe o tronco sobre o guidão',
-      texto: 'Flexione os cotovelos e aproxime o peito do guidão. Seu tronco ereto funciona como uma vela contra o vento. Baixar a postura corta a resistência aerodinâmica em mais de 30%.'
-    },
-    {
-      titulo: '3. Feche o casaco ou coloque o corta-vento',
-      texto: 'A frente fria de Vento Sul traz queda brusca de temperatura em Floripa. Suor nas costas associado a vento polar causa choque térmico e perda rápida de rendimento.'
-    },
-    {
-      titulo: '4. Se estiver na Via Expressa Sul, mantenha duas mãos firmes',
-      texto: 'A ciclovia da Expressa Sul é totalmente descampada. Rajadas de travessia podem empurrar a roda dianteira: segure o guidão com firmeza pelas duas manoplas.'
+    const picked = [];
+    for (const d of candidates) {
+      const dist = Utils.distanceKm(origin, [d.lat, d.lng]);
+      if (dist < 1.2) continue;
+      const bearing = Math.round(Utils.bearingDegrees(origin, [d.lat, d.lng]));
+      // Evita dois rumos praticamente na mesma direção (< 35°)
+      if (picked.some(p => Utils.angleDiff(p.bearing, bearing) < 35)) continue;
+      const shortName = d.nome.split('(')[0].trim();
+      const dirShort = Utils.getWindDirectionShort(bearing);
+      picked.push({
+        id: d.presetId || d.id,
+        label: `${shortName} (${dirShort})`,
+        bearing
+      });
+      if (picked.length >= 3) break;
     }
-  ],
 
-  // Alertas de segurança em Floripa (onde o iniciante NÃO deve ir)
-  ROTAS_PERIGOSAS_FLORIPA: [
-    {
-      local: 'Morro da Lagoa da Conceição (SC-404)',
-      motivo: 'Subida íngreme com curvas cegas, sem ciclovia e sem acostamento utilizável. Tráfego rápido e constante de carros e ônibus.'
-    },
-    {
-      local: 'SC-401 (Norte) e SC-405 (Sul)',
-      motivo: 'Rodovias estaduais de 80 a 100 km/h. O acostamento acumula cacos de vidro, arames e cruzamentos de pista em alta velocidade.'
+    // Completa com rumo cardinal que dê boa cobertura (ex.: Norte ou oposto)
+    const cardinals = [
+      { id: 'dir_n', label: 'Rumo ao Norte (N)', bearing: 0 },
+      { id: 'dir_s', label: 'Rumo ao Sul (S)', bearing: 180 },
+      { id: 'dir_l', label: 'Rumo ao Leste (L)', bearing: 90 },
+      { id: 'dir_o', label: 'Rumo ao Oeste (O)', bearing: 270 }
+    ];
+    for (const c of cardinals) {
+      if (picked.length >= 4) break;
+      if (!picked.some(p => Utils.angleDiff(p.bearing, c.bearing) < 35)) {
+        picked.push(c);
+      }
     }
-  ],
+
+    return picked;
+  },
 
   // Rosa dos ventos (8 direções principais)
   DIRECOES_VENTO: ['Norte', 'Nordeste', 'Leste', 'Sudeste', 'Sul', 'Sudoeste', 'Oeste', 'Noroeste'],
@@ -347,20 +235,11 @@ window.FloripaVelo.Config = {
     ruim: 'Melhor evitar agora'
   },
 
-  // Tipos de treino
+  // Tipos de treino (usados no exportador .ics opcional da Semana)
   TIPOS_TREINO: {
-    longao: {
-      nome: 'Longão',
-      descricao: 'O pedal mais longo da semana em "ritmo de conversa" (dá para falar frases inteiras sem ficar sem ar). O foco é acostumar o corpo e passar tempo no selim, sem pressa.'
-    },
-    ritmo: {
-      nome: 'Ritmo',
-      descricao: 'Aqueça 10 min bem leve. Depois alterne 5 min um pouco mais firme (esforço 6 de 10) com 5 min bem leve. Feche com 10 min tranquilos.'
-    },
-    leve: {
-      nome: 'Leve (Recuperação)',
-      descricao: 'Giro solto em marchas leves, esforço 3 a 4 de 10. Serve para soltar as pernas, bombear sangue e criar o hábito sem cansar.'
-    }
+    longao: { nome: 'Longão', descricao: 'Pedal longo em ritmo de conversa.' },
+    ritmo: { nome: 'Ritmo', descricao: 'Alternando blocos moderados e soltos.' },
+    leve: { nome: 'Leve', descricao: 'Giro solto em marchas leves.' }
   },
 
   // Termômetro de Roupas & Equipamentos pré-pedal
@@ -378,91 +257,15 @@ window.FloripaVelo.Config = {
       roupa = 'Roupa super leve e ventilada. Pedale em ritmo suave para não superaquecer.';
     }
 
-    if (uvIndex >= 3) {
-      acessorios.push('protetor solar no rosto/braços');
-    }
-    if (uvIndex >= 5 || apparentTemp >= 22) {
-      acessorios.push('óculos escuros (protege do sol e de insetos no olho)');
-    }
-    if (windSpeed >= 20) {
-      acessorios.push('atenção ao peito no vento contra');
-    }
+    if (uvIndex >= 3) acessorios.push('protetor solar no rosto/braços');
+    if (uvIndex >= 5 || apparentTemp >= 22) acessorios.push('óculos escuros');
+    if (windSpeed >= 20) acessorios.push('proteção no peito contra o vento');
 
     return {
       roupa,
       acessorios: acessorios.length ? acessorios.join(', ') : 'nenhum acessório extra necessário'
     };
   },
-
-  // Lanches rápidos pré-pedal (20 a 30 min antes de sair)
-  LANCHES_PRE_PEDAL: [
-    { nome: '1 banana com um fio de mel e aveia (energia de absorção rápida)' },
-    { nome: '1 ou 2 fatias de pão com geleia ou requeijão leve' },
-    { nome: 'Meio copo de suco de uva integral ou água de coco' }
-  ],
-
-  // Guia de Calibragem Rápida no Posto de Gasolina
-  CALIBRADOR_PNEUS: {
-    mtb: {
-      nome: 'Mountain Bike (Pneu largo aro 29 / 2.0 a 2.3")',
-      psiFrente: '28 a 32 PSI',
-      psiTras: '32 a 36 PSI',
-      dica: 'Pneu de MTB não precisa de muita pressão. Pressão alta faz a bike pular e escorregar no asfalto.'
-    },
-    urbana: {
-      nome: 'Urbana / Híbrida (Aro 700x32 a 38c ou aro 26)',
-      psiFrente: '45 a 50 PSI',
-      psiTras: '50 a 55 PSI',
-      dica: 'Excelente equilíbrio entre conforto e rolagem suave na ciclovia.'
-    },
-    speed: {
-      nome: 'Speed / Estrada (Pneu fino 700x25 a 28c)',
-      psiFrente: '80 a 85 PSI',
-      psiTras: '85 a 95 PSI',
-      dica: 'Atenção: precisa de adaptador de bico fino (válvula Presta) para o calibrador do posto.'
-    }
-  },
-
-  // Checklist rápido pré-pedal para iniciantes (10 segundos)
-  CHECKLIST_PRE_PEDAL: [
-    { id: 'pneus', texto: 'Pneus calibrados (aperte com o polegar: não deve afundar fácil)' },
-    { id: 'capacete', texto: 'Capacete afivelado e firme na cabeça (dois dedos acima da sobrancelha)' },
-    { id: 'agua', texto: 'Garrafinha de água cheia no suporte' },
-    { id: 'celular', texto: 'Celular carregado + documento / Pix para emergência' },
-    { id: 'luzes', texto: 'Luz traseira vermelha e farol (se for pedalar fim de tarde ou noite)' }
-  ],
-
-  // Dicas práticas do pedal para iniciantes
-  DICAS_INICIANTE: [
-    {
-      titulo: 'A Regra de Ouro do Vento em Floripa',
-      texto: 'Sempre comece o pedal indo CONTRA o vento. No início você está descansado e com energia. Na volta, quando você já estiver cansado, o vento vai soprar nas suas costas e te empurrar para casa. Voltar com vento na cara é o erro número 1 que assusta iniciantes!'
-    },
-    {
-      titulo: 'Marchas: Gire mais, empurre menos',
-      texto: 'Não pedale "pesado" afundando os pedais devagar: isso força os joelhos e queima o músculo rápido. Coloque numa marcha mais leve e pedale girando os pés mais rápido (cerca de 80 giros por minuto). Parece leve demais no começo, mas poupa muito as pernas.'
-    },
-    {
-      titulo: 'Como frear sem susto',
-      texto: 'O freio de trás (geralmente mão direita) reduz a velocidade suavemente. O freio da frente (mão esquerda) segura a bike de verdade, mas se for apertado com violência numa descida ou curva pode travar a roda. Use os dois juntos suavemente, transferindo o peso do corpo levemente para trás.'
-    },
-    {
-      titulo: 'A Dor no Selim (Banco)',
-      texto: 'Nos primeiros 3 a 5 pedais, o bumbum vai reclamar um pouco. É normal e passa conforme você acostuma! Uma bermuda com forro (pad de ciclismo) ajuda 90%. Não use capas de gel muito grossas, pois elas costumam amassar e prender a circulação.'
-    },
-    {
-      titulo: 'Subidas: Antecipe as marchas',
-      texto: 'Não espere a bike parar na subida para tentar trocar de marcha: a corrente sob pressão pode estalar ou travar. Antes da subida começar, reduza para a coroa menor e catracas maiores.'
-    }
-  ],
-
-  // Telefones de emergência
-  EMERGENCIAS: [
-    { nome: 'SAMU (Resgate)', tel: '192' },
-    { nome: 'Bombeiros', tel: '193' },
-    { nome: 'Guarda Municipal Floripa', tel: '153' },
-    { nome: 'Polícia Militar', tel: '190' }
-  ],
 
   // 7 regiões cicláveis de Floripa para o Radar de Microclimas & Vento no Mapa
   RADAR_REGIONS_FLORIPA: [
@@ -475,7 +278,22 @@ window.FloripaVelo.Config = {
     { id: 'sul', nome: 'Campeche / Sul', sub: 'Novo Campeche / Orla', lat: -27.6880, lng: -48.4850 }
   ],
 
-  // Base instantânea de ciclovias reais de Floripa (atualizada automaticamente via OpenStreetMap Overpass)
+  // 10 trechos icônicos do Passaporte Visual de Floripa + Comparador "Mesmo Trecho, Outro Você"
+  // Coordenadas SVG normalizadas (viewBox 0 0 220 320) para o pôster minimalista da Ilha
+  PASSPORT_SEGMENTS_FLORIPA: [
+    { id: 'bm_norte', nome: 'Beira-Mar Norte', regiao: 'Centro / Agronômica', lat: -27.5836, lng: -48.5400, radiusKm: 1.4, x: 90, y: 158, x2: 112, y2: 151 },
+    { id: 'ponte', nome: 'Ponte Hercílio Luz', regiao: 'Travessia Canal', lat: -27.5938, lng: -48.5700, radiusKm: 0.7, x: 76, y: 168, x2: 88, y2: 166 },
+    { id: 'bm_cont', nome: 'Beira-Mar Continental', regiao: 'Estreito / Balneário', lat: -27.5850, lng: -48.5840, radiusKm: 1.2, x: 64, y: 152, x2: 74, y2: 166 },
+    { id: 'coqueiros', nome: 'Coqueiros / Itaguaçu', regiao: 'Continente Sul', lat: -27.6085, lng: -48.5835, radiusKm: 1.3, x: 60, y: 175, x2: 72, y2: 186 },
+    { id: 'sao_jose', nome: 'Beira-Mar São José', regiao: 'Continente', lat: -27.6050, lng: -48.6130, radiusKm: 1.5, x: 40, y: 168, x2: 52, y2: 188 },
+    { id: 'expressa_sul', nome: 'Via Expressa Sul', regiao: 'Saco dos Limões → Seta', lat: -27.6280, lng: -48.5300, radiusKm: 1.8, x: 92, y: 178, x2: 103, y2: 210 },
+    { id: 'aeroporto', nome: 'Boulevard 14/32 (Aeroporto)', regiao: 'Carianos / Sul', lat: -27.6700, lng: -48.5450, radiusKm: 1.4, x: 101, y: 216, x2: 95, y2: 234 },
+    { id: 'santo_antonio', nome: 'Santo Antônio / Cacupé', regiao: 'Norte / Oeste', lat: -27.5080, lng: -48.5180, radiusKm: 1.8, x: 100, y: 92, x2: 112, y2: 118 },
+    { id: 'lagoa', nome: 'Av. das Rendeiras (Lagoa)', regiao: 'Leste da Ilha', lat: -27.6048, lng: -48.4580, radiusKm: 1.5, x: 148, y: 172, x2: 164, y2: 175 },
+    { id: 'campeche', nome: 'Campeche / Pequeno Príncipe', regiao: 'Sul da Ilha', lat: -27.6880, lng: -48.4860, radiusKm: 1.8, x: 132, y: 236, x2: 146, y2: 252 }
+  ],
+
+  // Base instantânea de ciclovias reais de Floripa (atualizada via Overpass OSM)
   CICLOVIAS_BASE_FLORIPA: [
     {
       nome: 'Ciclovia Beira-Mar Norte',
@@ -544,14 +362,6 @@ window.FloripaVelo.Config = {
         [-27.6852, -48.4988], [-27.6880, -48.4900], [-27.6902, -48.4810]
       ]
     }
-  ],
-
-  // Corredores rápidos para a Calculadora "Que horas dar meia-volta?"
-  TURNAROUND_OPTIONS: [
-    { id: 'bm_koxixos', label: 'Beira-Mar → Koxixo\'s (Leste/NE)', bearing: 75 },
-    { id: 'bm_ponte', label: 'Beira-Mar → Ponte / Cont. (Oeste)', bearing: 270 },
-    { id: 'aeroporto', label: 'Via Expressa Sul → Aeroporto (Sul)', bearing: 175 },
-    { id: 'norte', label: 'Rumo ao Norte (N)', bearing: 0 }
   ],
 
   // Painel "Olho na Ilha" - Câmeras ao Vivo verificadas de Florianópolis

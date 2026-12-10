@@ -1785,5 +1785,429 @@ input.sm {
   line-height: 1.3;
 }
 
+/* ==========================================================================
+   INTEGRAÇÃO GARMIN (CARGA NA HOME, HORÁRIO HABITUAL SEMANA & ABA PEDAIS)
+   ========================================================================== */
+.load-banner {
+  background: #FFF;
+  border: 2px solid var(--ink);
+  border-left: 6px solid var(--volt);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.strip-wrap .strip i.habitual {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+  z-index: 2;
+}
+
+.habitual-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: #FFF;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  font: 500 11.5px var(--mono);
+  color: var(--ink);
+}
+
+.garmin-feats {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: #E4E2DA;
+  line-height: 1.35;
+}
+
+.garmin-feats div {
+  padding-left: 10px;
+  border-left: 2px solid var(--volt);
+}
+
+.garmin-feats b {
+  color: #FFF;
+}
+
+.ride-selector {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ride-pill {
+  flex: none;
+  background: #FFF;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: var(--ink);
+}
+
+.ride-pill b {
+  font: 700 10px var(--mono);
+}
+
+.ride-pill span {
+  font: 700 11.5px var(--mono);
+  color: var(--mut);
+}
+
+.ride-pill.on {
+  background: var(--ink);
+  color: var(--volt);
+}
+
+.ride-pill.on span {
+  color: #FFF;
+}
+
+.ride-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ride-title {
+  font: 900 ultra-condensed 30px var(--fam);
+  line-height: 0.96;
+  text-transform: uppercase;
+  color: #FFF;
+  margin-top: 3px;
+}
+
+.effort-badge {
+  flex: none;
+  padding: 5px 9px;
+  border-radius: 3px;
+  font: 700 10px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.effort-badge.na_paz {
+  background: var(--volt);
+  color: var(--ink);
+}
+
+.effort-badge.empolgou {
+  background: var(--ac);
+  color: #FFF;
+}
+
+.effort-badge.no_talo {
+  background: #2A1612;
+  color: #FFF;
+  border: 1.5px solid #FFF;
+}
+
+.ride-postal-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.ride-big-km {
+  font: 900 ultra-condensed 66px var(--fam);
+  line-height: 0.85;
+  color: #FFF;
+}
+
+.ride-big-km span {
+  font: 700 14px var(--mono);
+  color: #A8A8A0;
+}
+
+.mini-track-svg {
+  width: 112px;
+  height: 70px;
+  flex: none;
+  background: #141414;
+  border: 1px solid #2E2E2E;
+  border-radius: 4px;
+}
+
+.effort-bar {
+  display: flex;
+  height: 22px;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.effort-bar div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 10px var(--mono);
+  border-radius: 2px;
+}
+
+.eb-leve { background: var(--volt); color: var(--ink); }
+.eb-mod { background: #52524E; color: #FFF; }
+.eb-forte { background: var(--ac); color: #FFF; }
+
+.effort-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+  font: 600 10.5px var(--mono);
+  color: #A8A8A0;
+}
+
+.effort-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lg-sq.mod {
+  background: #52524E;
+}
+
+.quarter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.q-cell {
+  background: #1B1B1B;
+  border: 1px solid #2F2F2F;
+  border-radius: 4px;
+  padding: 7px 5px;
+  text-align: center;
+}
+
+.q-lbl {
+  font: 700 9px var(--mono);
+  color: #A8A8A0;
+}
+
+.q-spd {
+  font: 900 ultra-condensed 24px var(--fam);
+  color: #FFF;
+  line-height: 1;
+  margin-top: 2px;
+}
+
+.q-spd span {
+  font: 700 10px var(--mono);
+  color: #8D8D85;
+}
+
+.q-hr {
+  font: 600 10px var(--mono);
+  color: #D4D2CA;
+  margin-top: 2px;
+}
+
+.q-w {
+  font: 700 8.5px var(--mono);
+  text-transform: uppercase;
+  color: var(--volt);
+  margin-top: 2px;
+}
+
+.q-w.contra {
+  color: var(--ac);
+}
+
+/* Consistência sem Culpa (Anti-Streak 6 semanas = 7x6 grid) */
+.anti-streak-grid {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.as-cell {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: #E4E0D6;
+  border: 1px solid #0B0B0B1F;
+}
+
+.as-cell.na_paz {
+  background: #B8E600;
+  border-color: var(--ink);
+}
+
+.as-cell.empolgou,
+.as-cell.no_talo {
+  background: var(--ac);
+  border-color: var(--ink);
+}
+
+/* Gráfico de Eficiência do Motor */
+.eff-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 120px;
+  margin-top: 12px;
+  padding-top: 6px;
+  overflow-x: auto;
+}
+
+.eff-col {
+  flex: 1;
+  min-width: 38px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.eff-val {
+  font: 700 11px var(--mono);
+  color: var(--ink);
+}
+
+.eff-col i {
+  display: block;
+  width: 100%;
+  border-radius: 2px;
+  border: 1.5px solid var(--ink);
+}
+
+.eff-col.bom i { background: #B8E600; }
+.eff-col.ok i { background: var(--ac); }
+
+.eff-dt {
+  font: 600 9.5px var(--mono);
+  color: var(--mut);
+}
+
+/* Passaporte Visual de Floripa */
+.passport-poster {
+  margin-top: 12px;
+  background: var(--ink);
+  border-radius: 6px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.passport-svg {
+  width: 155px;
+  height: 218px;
+  flex: none;
+}
+
+.passport-counter {
+  flex: 1;
+  text-align: right;
+}
+
+.pc-num {
+  font: 900 ultra-condensed 72px var(--fam);
+  line-height: 0.85;
+  color: var(--volt);
+}
+
+.pc-num span {
+  font-size: 36px;
+  color: #8D8D85;
+}
+
+.pc-lbl {
+  font: 700 10px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #D4D2CA;
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
+.passport-item.locked {
+  opacity: 0.6;
+}
+
+.seg-compare {
+  margin-top: 6px;
+  padding: 7px 9px;
+  background: #F4F1EA;
+  border-left: 3px solid var(--ink);
+  border-radius: 0 3px 3px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: 500 11px var(--mono);
+  color: var(--mut);
+}
+
+.seg-compare b {
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+.seg-compare b.good {
+  color: #3F6212;
+}
+
+/* Marcos Naturais */
+.milestones-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.milestones-grid div {
+  background: #F4F1EA;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+}
+
+.milestones-grid span {
+  font: 700 9px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--mut);
+}
+
+.milestones-grid b {
+  font: 900 ultra-condensed 30px var(--fam);
+  line-height: 0.95;
+  color: var(--ink);
+  margin-top: 3px;
+}
+
+.milestones-grid small {
+  font: 500 10px var(--mono);
+  color: var(--mut);
+  margin-top: 2px;
+}
+
+
 
 

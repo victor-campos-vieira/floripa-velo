@@ -210,12 +210,34 @@ window.FloripaVelo.Views.Week = {
       const windDirShort = Utils.getWindDirectionShort(summary.d);
       const windDirName = Utils.getWindDirectionName(summary.d);
 
-      // Faixa horária 05h–21h (17 blocos) + régua perfeitamente alinhada
+      // Faixa horária 05h–21h (17 blocos) + régua perfeitamente alinhada + destaque de horário habitual (Garmin)
+      const Garmin = window.FloripaVelo.Garmin;
+      const habitualDaySlots = Garmin ? Garmin.getDayHabitualSlots(date) : [];
+
       const stripHtml = summary.allDayHours.map(h => {
         const inBest = h.h >= summary.h0 && h.h < summary.hEnd;
         const isPast = isToday && h.h < currentHour;
-        return `<i class="${h.status} ${h.isNight ? 'night' : ''} ${inBest ? 'in-best' : ''} ${isPast ? 'past' : ''}" title="${pad2(h.h)}h"></i>`;
+        const isHabitual = habitualDaySlots.some(s => h.h >= s.hour && h.h < s.hour + 2);
+        return `<i class="${h.status} ${h.isNight ? 'night' : ''} ${inBest ? 'in-best' : ''} ${isHabitual ? 'habitual' : ''} ${isPast ? 'past' : ''}" title="${pad2(h.h)}h"></i>`;
       }).join('');
+
+      let habitualHtml = '';
+      if (habitualDaySlots.length) {
+        const firstSlot = habitualDaySlots[0];
+        const slotHrs = summary.allDayHours.filter(h => h.h >= firstSlot.hour && h.h < firstSlot.hour + 2);
+        if (slotHrs.length) {
+          const aggHab = Weather.aggregateHours(slotHrs, mode);
+          habitualHtml = `
+            <div class="habitual-strip">
+              <span class="tag" style="margin:0">Seu horário habitual</span>
+              <span>
+                <b>${pad2(firstSlot.hour)}h–${pad2(firstSlot.hour + 2)}h:</b>
+                ${pillShort[aggHab.nt]} · Vento ${aggHab.v} km/h ${Utils.getWindDirectionShort(aggHab.d)} · Chuva ${aggHab.p}%
+              </span>
+            </div>
+          `;
+        }
+      }
 
       const rulerHtml = summary.allDayHours.map(h => {
         const showTick = tickMarks.includes(h.h);
@@ -309,6 +331,8 @@ window.FloripaVelo.Views.Week = {
               <div class="strip">${stripHtml}</div>
               <div class="strip-ticks">${rulerHtml}</div>
             </div>
+
+            ${habitualHtml}
 
             <!-- Melhor janela + leitura rápida do padrão do dia -->
             <div class="day-best-row">

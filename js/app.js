@@ -41,16 +41,22 @@ window.FloripaVelo.App = {
   renderAll() {
     if (window.FloripaVelo.Views.Today) window.FloripaVelo.Views.Today.render();
     if (window.FloripaVelo.Views.Week) window.FloripaVelo.Views.Week.render();
+    if (window.FloripaVelo.Views.Rides) window.FloripaVelo.Views.Rides.render();
     if (window.FloripaVelo.Views.Radar) window.FloripaVelo.Views.Radar.render();
   },
 
-  // Atualização forçada de previsão, microclimas da Ilha e radar
+  // Atualização forçada de previsão, Garmin, microclimas da Ilha e radar
   async refreshData(force = true) {
     const config = window.FloripaVelo.State.config;
     if (!config) return;
 
     try {
-      await window.FloripaVelo.Weather.fetchForecast(config, force);
+      const jobs = [window.FloripaVelo.Weather.fetchForecast(config, force)];
+      if (window.FloripaVelo.Garmin && window.FloripaVelo.Garmin.isConfigured()) {
+        jobs.push(window.FloripaVelo.Garmin.sync(force));
+      }
+      await Promise.all(jobs);
+
       this.lastFetchTime = Date.now();
       this.lastFetchHour = new Date().getHours();
       this.renderAll();

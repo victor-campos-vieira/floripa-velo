@@ -7,18 +7,18 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Floripa Velo">
-  <meta name="description" content="Floripa Velo - Inteligência pré-pedal em Florianópolis: vento, chuva ao vivo, ciclovias reais e melhor janela da semana.">
-  <title>Floripa Velo · Pré-Pedal Inteligente em Florianópolis</title>
+  <meta name="description" content="Floripa Velo - Pré-pedal e pós-pedal inteligente em Florianópolis: vento, chuva ao vivo, ciclovias reais e análise Garmin.">
+  <title>Floripa Velo · Ciclismo Inteligente em Florianópolis</title>
 
   <!-- iOS Safari Home Screen Icons & PWA Settings -->
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=10">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=10">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=11">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=11">
   <meta name="apple-mobile-web-app-title" content="Floripa Velo">
 
   <!-- Favicon padrão & PWA Manifest -->
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=10">
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=10">
-  <link rel="manifest" href="manifest.json?v=10">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=11">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=11">
+  <link rel="manifest" href="manifest.json?v=11">
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 
   <!-- Estilos Modulares -->
-  <link rel="stylesheet" href="css/style.css?v=10">
+  <link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
 
@@ -39,21 +39,23 @@
     <span id="ptr-text">Puxe para atualizar</span>
   </div>
 
-  <!-- Telas / 3 Abas Principais Vivas -->
+  <!-- Telas / 4 Abas Vivas -->
   <section class="view" id="v-hoje"></section>
   <section class="view" id="v-semana" hidden></section>
+  <section class="view" id="v-pedais" hidden></section>
   <section class="view" id="v-radar" hidden></section>
 
-  <!-- Modal Discreto de Ajustes (Local, Ritmo & Destinos) -->
+  <!-- Modal Discreto de Ajustes (Garmin, Local, Ritmo & Destinos) -->
   <section class="settings-modal" id="settings-modal" hidden></section>
 
   <!-- Tela de Onboarding (Boas-Vindas) -->
   <section class="onb" id="onb" hidden></section>
 
-  <!-- Barra de Navegação Inferior (3 Abas Enxutas) -->
+  <!-- Barra de Navegação Inferior -->
   <nav>
     <button data-a="hoje" class="on">Hoje</button>
     <button data-a="semana">Semana</button>
+    <button data-a="pedais">Pedais</button>
     <button data-a="radar">Radar</button>
   </nav>
 
@@ -61,19 +63,21 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
   <!-- Scripts da Aplicação -->
-  <script src="js/config.js?v=10"></script>
-  <script src="js/utils.js?v=10"></script>
-  <script src="js/state.js?v=10"></script>
-  <script src="js/api/weather.js?v=10"></script>
-  <script src="js/api/routing.js?v=10"></script>
-  <script src="js/services/training.js?v=10"></script>
-  <script src="js/services/calendar.js?v=10"></script>
-  <script src="js/views/todayView.js?v=10"></script>
-  <script src="js/views/weekView.js?v=10"></script>
-  <script src="js/views/radarView.js?v=10"></script>
-  <script src="js/views/settingsModal.js?v=10"></script>
-  <script src="js/views/onboardingView.js?v=10"></script>
-  <script src="js/app.js?v=10"></script>
+  <script src="js/config.js?v=11"></script>
+  <script src="js/utils.js?v=11"></script>
+  <script src="js/state.js?v=11"></script>
+  <script src="js/api/weather.js?v=11"></script>
+  <script src="js/api/routing.js?v=11"></script>
+  <script src="js/api/garmin.js?v=11"></script>
+  <script src="js/services/training.js?v=11"></script>
+  <script src="js/services/calendar.js?v=11"></script>
+  <script src="js/views/todayView.js?v=11"></script>
+  <script src="js/views/weekView.js?v=11"></script>
+  <script src="js/views/ridesView.js?v=11"></script>
+  <script src="js/views/radarView.js?v=11"></script>
+  <script src="js/views/settingsModal.js?v=11"></script>
+  <script src="js/views/onboardingView.js?v=11"></script>
+  <script src="js/app.js?v=11"></script>
 
 </body>
 </html>

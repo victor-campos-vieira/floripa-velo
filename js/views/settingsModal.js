@@ -166,12 +166,59 @@ window.FloripaVelo.Views.Settings = {
     this.render();
   },
 
+  async saveAndSyncGarmin() {
+    const urlInput = window.FloripaVelo.Utils.$('#sGarminUrl');
+    const pinInput = window.FloripaVelo.Utils.$('#sGarminPin');
+    const msgEl = window.FloripaVelo.Utils.$('#sGarminMsg');
+    const url = urlInput ? urlInput.value.trim() : '';
+    const pin = pinInput ? pinInput.value.trim() : '';
+
+    if (!url) {
+      if (msgEl) msgEl.textContent = 'Cole a URL do seu Cloudflare Worker.';
+      return;
+    }
+
+    try {
+      if (msgEl) msgEl.textContent = 'Testando conexão com seu Worker e Intervals.icu…';
+      const ping = await window.FloripaVelo.Garmin.testConnection(url, pin);
+      window.FloripaVelo.State.garminConfig = {
+        workerUrl: url.replace(/\/+$/, ''),
+        pin,
+        previewMode: false
+      };
+      window.FloripaVelo.State.save();
+
+      if (msgEl) msgEl.textContent = `Conectado (${ping.athlete?.name || 'ok'})! Baixando pedais…`;
+      const synced = await window.FloripaVelo.Garmin.sync(true);
+      window.FloripaVelo.App.renderAll();
+      this.render();
+      const updated = window.FloripaVelo.Utils.$('#sGarminMsg');
+      if (updated) {
+        const count = synced && synced.rides ? synced.rides.length : 0;
+        updated.textContent = `Conectado com sucesso! ${count} pedal(is) analisados.`;
+      }
+    } catch (e) {
+      if (msgEl) msgEl.textContent = `Erro: ${e.message}`;
+    }
+  },
+
+  disconnectGarmin() {
+    window.FloripaVelo.State.garminConfig = { workerUrl: '', pin: '', previewMode: false };
+    window.FloripaVelo.State.saveGarminData(null);
+    window.FloripaVelo.State.save();
+    window.FloripaVelo.App.renderAll();
+    this.render();
+  },
+
   render() {
     const el = window.FloripaVelo.Utils.$('#settings-modal');
-    const { config, destinations } = window.FloripaVelo.State;
+    const { config, destinations, garminConfig } = window.FloripaVelo.State;
     const { esc } = window.FloripaVelo.Utils;
     const Routing = window.FloripaVelo.Routing;
+    const Garmin = window.FloripaVelo.Garmin;
     if (!el || !config) return;
+
+    const isGarminOn = Garmin && Garmin.isConfigured();
 
     el.innerHTML = `
       <div class="settings-sheet">
@@ -185,8 +232,36 @@ window.FloripaVelo.Views.Settings = {
           </button>
         </div>
 
+        <!-- Conexão Garmin via Intervals.icu + Cloudflare Worker -->
+        <div class="card" style="margin-top:12px;border-left:6px solid ${isGarminOn ? 'var(--volt)' : 'var(--ink)'}">
+          <div class="f" style="margin:0;justify-content:space-between;align-items:center">
+            <div class="lbl" style="margin:0;color:var(--ink)">Conexão Garmin (Intervals.icu)</div>
+            <span class="tag ${isGarminOn ? '' : 'o'}" style="margin:0">${isGarminOn ? 'Conectado' : 'Opcional'}</span>
+          </div>
+          <div class="sub" style="margin-top:4px">
+            Puxa automaticamente seus pedais do Garmin via Cloudflare Worker gratuito (guia em <code>worker/DEPLOY_PASSO_A_PASSO.md</code>).
+          </div>
+          <label class="lb" style="margin-top:10px">URL do Cloudflare Worker</label>
+          <input id="sGarminUrl" type="url" placeholder="https://floripa-velo-garmin.seu-user.workers.dev"
+                 value="${esc((garminConfig && garminConfig.workerUrl) || '')}" style="width:100%">
+          <label class="lb" style="margin-top:8px">PIN Pessoal (APP_PIN)</label>
+          <input id="sGarminPin" type="password" inputmode="numeric" placeholder="Seu PIN configurado no Worker"
+                 value="${esc((garminConfig && garminConfig.pin) || '')}" style="width:100%">
+          <div class="f" style="margin-top:10px">
+            <button type="button" class="btn p" onclick="window.FloripaVelo.Views.Settings.saveAndSyncGarmin()">
+              Testar e Sincronizar
+            </button>
+            ${isGarminOn ? `
+              <button type="button" class="btn" onclick="window.FloripaVelo.Views.Settings.disconnectGarmin()">
+                Desconectar
+              </button>
+            ` : ''}
+          </div>
+          <div class="sub" id="sGarminMsg" style="margin-top:6px;font-weight:700;color:var(--ink)"></div>
+        </div>
+
         <!-- Ponto de Partida -->
-        <div class="card" style="margin-top:12px">
+        <div class="card">
           <div class="lbl">Ponto de Partida</div>
           <div class="sub">Local atual: <b>${esc(config.nome)}</b></div>
           <div class="f" style="margin-top:8px">

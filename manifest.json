@@ -1,31 +1,31 @@
 {
   "name": "Floripa Velo",
   "short_name": "Floripa Velo",
-  "description": "O app de pré-pedal do ciclista em Florianópolis. Vento, rotas seguras e decisões em 30 segundos.",
+  "description": "Pré-pedal e pós-pedal inteligente em Florianópolis: vento, chuva ao vivo, ciclovias reais e análise Garmin.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#ECE8DF",
   "theme_color": "#ECE8DF",
   "icons": [
     {
-      "src": "apple-touch-icon.png?v=5",
+      "src": "apple-touch-icon.png?v=11",
       "sizes": "180x180",
       "type": "image/png"
     },
     {
-      "src": "assets/icon-192.png?v=5",
+      "src": "assets/icon-192.png?v=11",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "assets/icon-512.png?v=5",
+      "src": "assets/icon-512.png?v=11",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "assets/icon.svg?v=5",
+      "src": "assets/icon.svg?v=11",
       "sizes": "any",
       "type": "image/svg+xml"
     }

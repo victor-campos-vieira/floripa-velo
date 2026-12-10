@@ -446,7 +446,18 @@ window.FloripaVelo.Views.Radar = {
         this.osmWayCount = ways.length;
         this.drawBikeSegments(ways);
         try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), items: ways }));
+          let payload = JSON.stringify({ t: Date.now(), items: ways });
+          // Guarda contra limite do localStorage no Safari iOS (~5 MB)
+          if (payload.length > 650000) {
+            const thinned = ways.map(w => ({
+              ...w,
+              coords: w.coords.filter((_, i) => i === 0 || i === w.coords.length - 1 || i % 2 === 0)
+            }));
+            payload = JSON.stringify({ t: Date.now(), items: thinned });
+          }
+          if (payload.length <= 850000) {
+            localStorage.setItem(CACHE_KEY, payload);
+          }
         } catch (e) {}
         if (statusEl) statusEl.textContent = `Malha cicloviária real de Floripa carregada (${ways.length} trechos OSM).`;
       } else if (statusEl) {
