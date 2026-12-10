@@ -153,11 +153,11 @@ window.FloripaVelo.Views.Radar = {
       attributionControl: true
     });
 
-    // Mapa base minimalista Carto Positron (combina com a estética papel/preto do Floripa Velo)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      subdomains: 'abcd',
-      maxZoom: 19
+    // Mapa base 100% gratuito sem API key (OpenStreetMap estilizado em monocromático papel via CSS)
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap',
+      maxZoom: 19,
+      className: 'base-tiles-mono'
     }).addTo(this.map);
 
     this.bikeGroup = L.layerGroup().addTo(this.map);

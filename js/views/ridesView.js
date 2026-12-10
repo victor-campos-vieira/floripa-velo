@@ -1,11 +1,11 @@
 /**
  * ============================================================================
- * FLORIPA VELO - VIEW: PEDAIS (PÓS-PEDAL GARMIN + EVOLUÇÃO + PASSAPORTE DA ILHA)
- * - Raio-X do Pedal: Ritmo sem Vento, Esforço 3 faixas + Selo, Deriva Cardíaca,
- *   Pacing em 4 Blocos, Traço Minimalista e Crônica Real de 3 linhas
- * - Consistência sem Culpa (Anti-Streak 6 semanas)
- * - Eficiência do Motor ao Longo do Tempo (km/h real ÷ bpm)
- * - Passaporte Visual de Floripa (Pôster SVG da Ilha) + Mesmo Trecho, Outro Você
+ * FLORIPA VELO - VIEW: PEDAIS (PÓS-PEDAL TRADUZIDO + MAPA REAL DAS SUAS ROTAS)
+ * - Linguagem traduzida e limpa (sem paredão de números)
+ * - Detalhes técnicos (Pacing Q1–Q4 & barra de zonas) sob demanda
+ * - Mapa real escuro (OSM sem API key) acendendo em Volt Neon APENAS suas rotas reais
+ * - Comparador "Mesmo Lugar" exibido somente para trechos que você realmente repetiu
+ * - Consistência Sem Culpa (6 semanas) + Eficiência Real do Motor
  * ============================================================================
  */
 
@@ -14,20 +14,50 @@ window.FloripaVelo.Views = window.FloripaVelo.Views || {};
 
 window.FloripaVelo.Views.Rides = {
   selectedRideIdx: 0,
+  showTechDetails: false,
+  mapScope: 'all', // 'all' | 'selected'
+  map: null,
+  tracksGroup: null,
+
+  onShow() {
+    this.render();
+    setTimeout(() => {
+      this.ensureMapAndTracks();
+    }, 60);
+  },
 
   selectRide(idx) {
-    const viewEl = window.FloripaVelo.Utils.$('#v-pedais');
-    const savedScroll = viewEl ? viewEl.scrollTop : 0;
     this.selectedRideIdx = idx;
-    this.render();
-    if (viewEl) viewEl.scrollTop = savedScroll;
+    this.showTechDetails = false;
+    this.renderContent();
+    this.drawMapTracks();
+  },
+
+  toggleTechDetails() {
+    this.showTechDetails = !this.showTechDetails;
+    this.renderContent();
+  },
+
+  setMapScope(scope) {
+    if (this.mapScope === scope) return;
+    this.mapScope = scope;
+    const allBtn = window.FloripaVelo.Utils.$('#rm-all');
+    const selBtn = window.FloripaVelo.Utils.$('#rm-sel');
+    if (allBtn) allBtn.classList.toggle('on', scope === 'all');
+    if (selBtn) selBtn.classList.toggle('on', scope === 'selected');
+    this.drawMapTracks();
   },
 
   enablePreview(flag) {
     window.FloripaVelo.State.garminConfig.previewMode = !!flag;
     window.FloripaVelo.State.save();
     this.selectedRideIdx = 0;
+    this.showTechDetails = false;
+    this.destroyMap();
     window.FloripaVelo.App.renderAll();
+    if (flag) {
+      setTimeout(() => this.ensureMapAndTracks(), 60);
+    }
   },
 
   async syncNow() {
@@ -36,63 +66,129 @@ window.FloripaVelo.Views.Rides = {
     await window.FloripaVelo.Garmin.sync(true);
     this.selectedRideIdx = 0;
     window.FloripaVelo.App.renderAll();
+    setTimeout(() => this.ensureMapAndTracks(), 60);
   },
 
-  renderPassportSvg(passportList) {
-    const segments = window.FloripaVelo.Config.PASSPORT_SEGMENTS_FLORIPA || [];
-    const byId = Object.fromEntries((passportList || []).map(p => [p.id, p]));
-
-    const segLines = segments.map(seg => {
-      const st = byId[seg.id];
-      const unlocked = st && st.unlocked;
-      return `
-        <line x1="${seg.x}" y1="${seg.y}" x2="${seg.x2}" y2="${seg.y2}"
-              stroke="${unlocked ? '#D4FF3A' : '#404040'}"
-              stroke-width="${unlocked ? '4.5' : '2.2'}"
-              stroke-linecap="round"
-              ${unlocked ? '' : 'stroke-dasharray="3 4"'} />
-        <circle cx="${seg.x}" cy="${seg.y}" r="${unlocked ? '3.5' : '2'}"
-                fill="${unlocked ? '#D4FF3A' : '#555555'}" />
-      `;
-    }).join('');
-
-    return `
-      <svg class="passport-svg" viewBox="0 0 220 310" aria-label="Silhueta de Florianópolis e trechos conquistados">
-        <!-- Continente estilizado -->
-        <path d="M0 70 L56 96 L72 142 L76 168 L66 196 L52 246 L0 278 Z"
-              fill="#151515" stroke="#2D2D2D" stroke-width="1.5"/>
-        <!-- Ilha de Santa Catarina estilizada -->
-        <path d="M126 18 L152 28 L166 56 L176 92 L172 138 L182 168 L174 202 L156 244 L132 292 L114 282 L106 246 L94 218 L86 184 L86 164 L106 146 L102 104 L112 62 Z"
-              fill="#1B1B1B" stroke="#3E3E3E" stroke-width="1.8" stroke-linejoin="round"/>
-        <!-- Lagoa da Conceição (detalhe) -->
-        <path d="M148 142 Q156 164 150 184 Q142 174 148 142 Z"
-              fill="#0B0B0B" stroke="#2F2F2F" stroke-width="1"/>
-        <!-- Trechos do Passaporte -->
-        ${segLines}
-      </svg>
-    `;
+  destroyMap() {
+    if (this.map) {
+      this.map.remove();
+      this.map = null;
+      this.tracksGroup = null;
+    }
   },
 
-  renderMiniTrackSvg(track) {
-    if (!track || track.length < 3) return '';
-    const pts = track.map(p => `${p[0]},${p[1]}`).join(' ');
-    const start = track[0];
-    const end = track[track.length - 1];
-    return `
-      <svg class="mini-track-svg" viewBox="0 0 100 64" aria-hidden="true">
-        <polyline points="${pts}" fill="none" stroke="#D4FF3A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="${start[0]}" cy="${start[1]}" r="3" fill="#FFF"/>
-        <circle cx="${end[0]}" cy="${end[1]}" r="3" fill="#FF4D00"/>
-      </svg>
-    `;
+  ensureMapAndTracks() {
+    const mapEl = window.FloripaVelo.Utils.$('#rides-map');
+    if (!mapEl || typeof L === 'undefined') return;
+
+    if (!this.map) {
+      const config = window.FloripaVelo.State.config || window.FloripaVelo.Config.DEFAULT_USER_CONFIG;
+      this.map = L.map('rides-map', {
+        center: [config.lat || -27.595, config.lng || -48.548],
+        zoom: 12,
+        minZoom: 10,
+        maxZoom: 16,
+        zoomControl: true,
+        attributionControl: false
+      });
+
+      // OpenStreetMap 100% gratuito sem API key estilizado em modo escuro via CSS
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        className: 'base-tiles-dark'
+      }).addTo(this.map);
+
+      this.tracksGroup = L.layerGroup().addTo(this.map);
+    } else {
+      this.map.invalidateSize();
+    }
+
+    this.drawMapTracks();
   },
 
+  drawMapTracks() {
+    if (!this.map || !this.tracksGroup) return;
+    this.tracksGroup.clearLayers();
+
+    const data = window.FloripaVelo.Garmin.getActiveData();
+    const rides = (data && data.rides) || [];
+    if (!rides.length) return;
+
+    const safeIdx = Math.min(this.selectedRideIdx, rides.length - 1);
+    const allBounds = [];
+
+    // 1. Se scope === 'all', desenha primeiro todos os outros pedais em neon suave
+    if (this.mapScope === 'all') {
+      rides.forEach((r, idx) => {
+        if (idx === safeIdx || !r.mapCoords || r.mapCoords.length < 2) return;
+        L.polyline(r.mapCoords, {
+          color: '#D4FF3A',
+          weight: 2.5,
+          opacity: 0.38,
+          lineCap: 'round',
+          lineJoin: 'round'
+        }).addTo(this.tracksGroup);
+        r.mapCoords.forEach(c => allBounds.push(c));
+      });
+    }
+
+    // 2. Desenha o pedal selecionado em destaque brilhante por cima
+    const activeRide = rides[safeIdx];
+    if (activeRide && activeRide.mapCoords && activeRide.mapCoords.length >= 2) {
+      const coords = activeRide.mapCoords;
+      L.polyline(coords, {
+        color: '#0B0B0B',
+        weight: 6.5,
+        opacity: 0.8,
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(this.tracksGroup);
+
+      L.polyline(coords, {
+        color: '#D4FF3A',
+        weight: 3.8,
+        opacity: 1,
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(this.tracksGroup);
+
+      // Início (branco) e ponto mais distante/fim (laranja)
+      L.circleMarker(coords[0], {
+        radius: 5,
+        color: '#0B0B0B',
+        weight: 2,
+        fillColor: '#FFFFFF',
+        fillOpacity: 1
+      }).addTo(this.tracksGroup);
+
+      L.circleMarker(coords[coords.length - 1], {
+        radius: 5,
+        color: '#0B0B0B',
+        weight: 2,
+        fillColor: '#FF4D00',
+        fillOpacity: 1
+      }).addTo(this.tracksGroup);
+
+      if (this.mapScope === 'selected' || !allBounds.length) {
+        coords.forEach(c => allBounds.push(c));
+      } else {
+        coords.forEach(c => allBounds.push(c));
+      }
+    }
+
+    if (allBounds.length >= 2) {
+      try {
+        this.map.fitBounds(allBounds, { padding: [24, 24], maxZoom: 14 });
+      } catch (e) {}
+    }
+  },
+
+  // Render principal: preserva o container #rides-map quando já existe
   render() {
     const el = window.FloripaVelo.Utils.$('#v-pedais');
     const config = window.FloripaVelo.State.config;
     const Garmin = window.FloripaVelo.Garmin;
-    const Utils = window.FloripaVelo.Utils;
-    const { esc, formatMinutes, formatDateShort } = Utils;
+    const { esc } = window.FloripaVelo.Utils;
 
     if (!el || !config) return;
 
@@ -100,41 +196,31 @@ window.FloripaVelo.Views.Rides = {
     const isConnected = Garmin.isConfigured();
     const isPreview = Garmin.isPreview();
 
-    let html = `
-      <div class="top-bar">
-        <div>
-          <h1>Meus <b>Pedais</b></h1>
-          <div class="sub">
-            ${isConnected
-              ? 'Análise pós-pedal Garmin × vento real de Floripa.'
-              : isPreview
-                ? 'Visualizando prévia interativa (exemplo 40 km).'
-                : 'Conecte seu Garmin via Intervals.icu para destravar esta aba.'}
+    // Estado desconectado: limpa mapa e mostra tela enxuta de conexão
+    if (!data) {
+      this.destroyMap();
+      el.innerHTML = `
+        <div class="top-bar">
+          <div>
+            <h1>Meus <b>Pedais</b></h1>
+            <div class="sub">Conecte seu Garmin para traduzir cada pedal em evolução real.</div>
           </div>
-        </div>
-        <div style="display:flex;gap:6px">
-          ${isConnected ? `<button type="button" id="btn-sync-garmin" class="btn k sm" onclick="window.FloripaVelo.Views.Rides.syncNow()">Sincronizar</button>` : ''}
           <button type="button" class="btn sm" onclick="window.FloripaVelo.Views.Settings.open()">Ajustes</button>
         </div>
-      </div>
-    `;
 
-    // ESTADO 1: AINDA NÃO CONECTADO (e fora da prévia)
-    if (!data) {
-      html += `
         <div class="hero" style="margin-top:12px">
           <div class="lbl">Pós-Pedal Inteligente · Garmin</div>
           <div style="font:900 ultra-condensed 42px var(--fam);line-height:0.92;text-transform:uppercase;color:var(--volt);margin-top:4px">
-            O que o Strava<br>não te mostra
+            Seus pedais<br>sem planilha fria
           </div>
           <div class="sub" style="color:#C8C6BE;margin-top:10px;line-height:1.45">
-            Ao conectar seu Garmin (via Intervals.icu gratuito), cada pedal gera automaticamente:
+            Ao conectar seu Garmin (via Intervals.icu gratuito), o app traduz automaticamente o que aconteceu de verdade em cada saída:
           </div>
           <div class="garmin-feats">
-            <div><b>Ritmo Real sem Vento</b> · desconta o vento exato daquela hora em Floripa</div>
-            <div><b>Freio de Mão & Deriva</b> · mostra se você foi leve ou forçou demais no início</div>
-            <div><b>Eficiência do Motor</b> · prova evolução mesmo pedalando devagar na Zona 2</div>
-            <div><b>Passaporte da Ilha</b> · acende os trechos de Floripa e compara seu coração antes vs. hoje</div>
+            <div><b>Vento real descontado</b> · quanto o vento de Floripa segurou sua média</div>
+            <div><b>Ritmo do coração traduzido</b> · se você construiu base leve ou forçou demais</div>
+            <div><b>Mapa vivo das suas rotas</b> · só os caminhos reais onde você pedalou, acendendo em neon</div>
+            <div><b>Evolução silenciosa</b> · compara trechos que você repete e calibra sua Meia-Volta</div>
           </div>
           <div class="f" style="margin-top:16px">
             <button type="button" class="btn p full" onclick="window.FloripaVelo.Views.Settings.open()">
@@ -142,299 +228,331 @@ window.FloripaVelo.Views.Rides = {
             </button>
             <button type="button" class="btn full" style="background:#1C1C1C;color:#FFF;border-color:#444"
                     onclick="window.FloripaVelo.Views.Rides.enablePreview(true)">
-              Ver Prévia Interativa (Exemplo 40 km)
+              Ver Exemplo (Pedal 40 km)
             </button>
           </div>
         </div>
 
         <div class="card">
           <div class="lbl">Como ligar em 5 minutos (100% grátis)</div>
-          <div class="pt"><b>1. Intervals.icu (grátis)</b><div class="sub">Crie conta em intervals.icu, conecte seu Garmin Connect e copie sua API Key em Developer Settings.</div></div>
-          <div class="pt"><b>2. Cloudflare Worker (grátis)</b><div class="sub">Cole o arquivo <code>worker/index.js</code> do projeto na Cloudflare e adicione <code>INTERVALS_API_KEY</code> e <code>APP_PIN</code>.</div></div>
-          <div class="pt"><b>3. Colar em Ajustes</b><div class="sub">Informe a URL do Worker + seu PIN em <b>Ajustes</b> e toque em Sincronizar.</div></div>
+          <div class="pt"><b>1. Intervals.icu</b><div class="sub">Crie conta grátis em intervals.icu, conecte seu Garmin Connect e copie sua API Key em Developer Settings.</div></div>
+          <div class="pt"><b>2. Cloudflare Worker</b><div class="sub">Suba o arquivo <code>worker/index.js</code> na Cloudflare grátis com <code>INTERVALS_API_KEY</code> e seu <code>APP_PIN</code>.</div></div>
+          <div class="pt"><b>3. Colar em Ajustes</b><div class="sub">Cole a URL do Worker + PIN em <b>Ajustes</b> e toque em Testar e Sincronizar.</div></div>
         </div>
       `;
-      el.innerHTML = html;
       return;
     }
 
-    // Banner discreto se estiver em Modo Prévia ou se houver erro de sync
-    if (isPreview) {
-      html += `
-        <div class="warn" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <span><b>Prévia de exemplo:</b> conecte seu Garmin em Ajustes para ver seus pedais reais.</span>
-          <button type="button" class="btn sm" onclick="window.FloripaVelo.Views.Rides.enablePreview(false)">Sair</button>
+    // Cria esqueleto estável uma vez (preservando #rides-map vivo!)
+    if (!el.querySelector('#rides-map')) {
+      el.innerHTML = `
+        <div class="top-bar">
+          <div>
+            <h1>Meus <b>Pedais</b></h1>
+            <div class="sub" id="rides-subtitle"></div>
+          </div>
+          <div style="display:flex;gap:6px">
+            ${isConnected ? `<button type="button" id="btn-sync-garmin" class="btn k sm" onclick="window.FloripaVelo.Views.Rides.syncNow()">Sincronizar</button>` : ''}
+            <button type="button" class="btn sm" onclick="window.FloripaVelo.Views.Settings.open()">Ajustes</button>
+          </div>
         </div>
-      `;
-    } else if (Garmin.lastError) {
-      html += `
-        <div class="warn" style="margin-top:12px">
-          <b>Sync pendente:</b> ${esc(Garmin.lastError)}
+
+        <div id="rides-banner"></div>
+        <div id="rides-hero-slot"></div>
+
+        <!-- MAPA REAL DAS SUAS ROTAS DO GARMIN -->
+        <div class="card" style="padding:12px">
+          <div class="f" style="margin:0 0 8px;justify-content:space-between;align-items:center">
+            <div class="lbl" style="margin:0;color:var(--ink)">Onde Você Já Pedalou</div>
+            <div class="map-scope-tabs">
+              <button type="button" id="rm-all" class="ms-tab ${this.mapScope === 'all' ? 'on' : ''}" onclick="window.FloripaVelo.Views.Rides.setMapScope('all')">Todos</button>
+              <button type="button" id="rm-sel" class="ms-tab ${this.mapScope === 'selected' ? 'on' : ''}" onclick="window.FloripaVelo.Views.Rides.setMapScope('selected')">Só este</button>
+            </div>
+          </div>
+          <div class="radar-map-wrap" style="background:#111">
+            <div id="rides-map" class="rides-map"></div>
+          </div>
+          <div id="rides-map-footer"></div>
         </div>
+
+        <!-- CONSISTÊNCIA + EFICIÊNCIA REAL -->
+        <div id="rides-evolution-slot"></div>
       `;
     }
 
+    this.renderContent();
+    if (this.map) {
+      this.drawMapTracks();
+    }
+  },
+
+  // Atualiza apenas os blocos de conteúdo sem recriar o Leaflet
+  renderContent() {
+    const Garmin = window.FloripaVelo.Garmin;
+    const Utils = window.FloripaVelo.Utils;
+    const { esc, formatMinutes, formatDateShort } = Utils;
+    const data = Garmin.getActiveData();
+    if (!data) return;
+
+    const isPreview = Garmin.isPreview();
+    const subEl = Utils.$('#rides-subtitle');
+    if (subEl) {
+      subEl.textContent = isPreview
+        ? 'Prévia de exemplo · conecte seu Garmin em Ajustes.'
+        : 'Leitura traduzida do seu Garmin × vento real de Floripa.';
+    }
+
+    const bannerEl = Utils.$('#rides-banner');
+    if (bannerEl) {
+      if (isPreview) {
+        bannerEl.innerHTML = `
+          <div class="warn" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span><b>Exemplo:</b> toque em Ajustes para puxar seus pedais reais do Garmin.</span>
+            <button type="button" class="btn sm" onclick="window.FloripaVelo.Views.Rides.enablePreview(false)">Sair</button>
+          </div>
+        `;
+      } else if (Garmin.lastError) {
+        bannerEl.innerHTML = `<div class="warn" style="margin-top:12px"><b>Sync pendente:</b> ${esc(Garmin.lastError)}</div>`;
+      } else {
+        bannerEl.innerHTML = '';
+      }
+    }
+
     const rides = data.rides || [];
+    const heroSlot = Utils.$('#rides-hero-slot');
+    const mapFooter = Utils.$('#rides-map-footer');
+    const evoSlot = Utils.$('#rides-evolution-slot');
+
     if (!rides.length) {
-      html += `
-        <div class="card" style="margin-top:12px">
-          <div class="lbl">Nenhum pedal externo nos últimos 90 dias</div>
-          <div class="sub">Assim que você gravar um pedal ao ar livre no Garmin e sincronizar, o Raio-X aparece automaticamente aqui.</div>
-        </div>
-      `;
-      el.innerHTML = html;
+      if (heroSlot) {
+        heroSlot.innerHTML = `
+          <div class="card" style="margin-top:12px">
+            <div class="lbl">Nenhum pedal externo encontrado ainda</div>
+            <div class="sub">Assim que um pedal gravado no Garmin sincronizar com o Intervals.icu, o resumo aparece automaticamente aqui.</div>
+          </div>
+        `;
+      }
+      if (mapFooter) mapFooter.innerHTML = '';
+      if (evoSlot) evoSlot.innerHTML = '';
       return;
     }
 
     const safeIdx = Math.min(this.selectedRideIdx, rides.length - 1);
     const ride = rides[safeIdx];
-    const badgeClass = ride.effort.badge; // 'na_paz' | 'empolgou' | 'no_talo'
+    const badgeClass = ride.effort.badge;
 
-    // Seletor rápido dos pedais recentes
-    if (rides.length > 1) {
-      html += `
-        <div class="ride-selector" style="margin-top:12px">
-          ${rides.slice(0, 8).map((r, i) => `
-            <button type="button" class="ride-pill ${i === safeIdx ? 'on' : ''}"
-                    onclick="window.FloripaVelo.Views.Rides.selectRide(${i})">
-              <b>${formatDateShort(r.date).split(',')[1]?.trim() || r.date.slice(5)}</b>
-              <span>${r.km} km</span>
-            </button>
-          `).join('')}
-        </div>
-      `;
-    }
+    // 3 traduções humanas claras (em vez de um paredão de métricas)
+    const windTranslation = ride.windDelta >= 0.5
+      ? `Vento de ${ride.weather.maxWind} km/h (${ride.weather.dirShort}) segurou ~${ride.windDelta.toFixed(1)} km/h · seu ritmo real sem vento equivale a <b>${ride.adjSpeed} km/h</b>.`
+      : ride.windDelta <= -0.5
+        ? `Vento de ${ride.weather.maxWind} km/h (${ride.weather.dirShort}) ajudou na média · sem vento equivale a <b>${ride.adjSpeed} km/h</b>.`
+        : `Vento leve (${ride.weather.wind} km/h) · média de <b>${ride.avgSpeed} km/h</b> reflete fielmente seu ritmo.`;
 
-    // 1. RAIO-X DO PEDAL SELECIONADO (HERO CARD)
-    const driftText = ride.cardiacDrift == null
-      ? 'Pedal < 40 min'
+    const heartTranslation = badgeClass === 'na_paz'
+      ? `<b>${ride.effort.levePct}% em ritmo leve</b> (${ride.avgHr ? ride.avgHr + ' bpm médios' : 'base aeróbica'}) · esforço ideal para construir fôlego sem esgotar.`
+      : badgeClass === 'empolgou'
+        ? `<b>${ride.effort.fortePct}% no forte</b> (${ride.avgHr ? ride.avgHr + ' bpm' : ''}) · ritmo acima da base leve; no próximo pedal vale soltar a marcha.`
+        : `<b>${ride.effort.fortePct}% no limite</b> (${ride.avgHr ? ride.avgHr + ' bpm' : ''}) · esforço pesado; dê folga ou faça um giro bem solto.`;
+
+    const energyTranslation = ride.cardiacDrift == null
+      ? `Pedal abaixo de 40 min — análise de queda de fôlego (deriva) entra em pedais mais longos.`
       : ride.cardiacDrift <= 5
-        ? 'Fôlego sobrando até o fim'
+        ? `<b>Terminou inteiro (+${ride.cardiacDrift}% deriva)</b> · seu corpo aguentou a distância com folga do início ao fim.`
         : ride.cardiacDrift <= 8.5
-          ? 'Queda leve na 2ª metade'
-          : 'Cansaço ou falta de água no fim';
+          ? `<b>Cansaço moderado no final (+${ride.cardiacDrift}% deriva)</b> · normal em pedais mais longos; mantenha água e ritmo calmo no início.`
+          : `<b>Cansaço cobrou na 2ª metade (+${ride.cardiacDrift}% deriva)</b> · sinal de saída forte demais ou pouca água/carbo após a 1ª hora.`;
 
-    const windSub = ride.windDelta >= 0.4
-      ? `+${ride.windDelta.toFixed(1)} km/h segurados pelo vento`
-      : ride.windDelta <= -0.4
-        ? `Vento ajudou ~${Math.abs(ride.windDelta).toFixed(1)} km/h`
-        : 'Impacto mínimo do vento';
-
-    html += `
-      <div class="hero" style="margin-top:10px">
-        <div class="ride-hero-top">
-          <div>
-            <div class="lbl">${formatDateShort(ride.date)} · ${String(ride.startHour).padStart(2, '0')}h</div>
-            <div class="ride-title">${esc(ride.name)}</div>
-          </div>
-          <span class="effort-badge ${badgeClass}">${esc(ride.effort.badgeLabel)}</span>
-        </div>
-
-        <div class="ride-postal-row">
-          <div>
-            <div class="ride-big-km">${ride.km} <span>km</span></div>
-            <div class="sub" style="color:#A8A8A0;font-family:var(--mono);font-size:12px;margin-top:4px">
-              ${formatMinutes(ride.movingMin)}${ride.elevGain ? ` · +${ride.elevGain}m` : ''}${ride.avgHr ? ` · ${ride.avgHr} bpm` : ''}
-            </div>
-          </div>
-          ${this.renderMiniTrackSvg(ride.miniTrack)}
-        </div>
-
-        <!-- Crônica Real de 3 linhas -->
-        <div class="ver-reason ${badgeClass === 'na_paz' ? 'bom' : badgeClass === 'empolgou' ? 'ok' : 'ruim'}" style="margin-top:12px">
-          ${esc(ride.chronicle)}
-        </div>
-
-        <!-- Velocidade Garmin x Ritmo Real sem Vento + Deriva + Motor -->
-        <div class="cond-grid cond-grid-4">
-          <div class="cond-item">
-            <div class="cond-lbl">Média Garmin</div>
-            <div class="cond-val">${ride.avgSpeed} <span class="cond-unit">km/h</span></div>
-            <div class="cond-sub">Vento ${ride.weather.maxWind} km/h ${ride.weather.dirShort}</div>
-          </div>
-          <div class="cond-item" style="border-color:#D4FF3A66">
-            <div class="cond-lbl" style="color:var(--volt)">Ritmo sem Vento</div>
-            <div class="cond-val" style="color:var(--volt)">${ride.adjSpeed} <span class="cond-unit">km/h</span></div>
-            <div class="cond-sub">${windSub}</div>
-          </div>
-          <div class="cond-item ${ride.cardiacDrift != null && ride.cardiacDrift >= 8.5 ? 'warn' : ''}">
-            <div class="cond-lbl">Deriva Cardíaca</div>
-            <div class="cond-val">${ride.cardiacDrift != null ? `${ride.cardiacDrift > 0 ? '+' : ''}${ride.cardiacDrift}%` : '--'}</div>
-            <div class="cond-sub">${driftText}</div>
-          </div>
-          <div class="cond-item">
-            <div class="cond-lbl">Motor (Eficiência)</div>
-            <div class="cond-val">${ride.motorEff != null ? ride.motorEff : '--'}</div>
-            <div class="cond-sub">km/h reais / 100 bpm</div>
-          </div>
-        </div>
-
-        <!-- Esforço em 3 Faixas (Freio de Mão) -->
-        <div class="lbl" style="margin-top:14px">Equilíbrio de Esforço neste Pedal</div>
-        <div class="effort-bar">
-          ${ride.effort.levePct > 0 ? `<div class="eb-leve" style="width:${ride.effort.levePct}%">${ride.effort.levePct >= 14 ? ride.effort.levePct + '%' : ''}</div>` : ''}
-          ${ride.effort.modPct > 0 ? `<div class="eb-mod" style="width:${ride.effort.modPct}%">${ride.effort.modPct >= 14 ? ride.effort.modPct + '%' : ''}</div>` : ''}
-          ${ride.effort.fortePct > 0 ? `<div class="eb-forte" style="width:${ride.effort.fortePct}%">${ride.effort.fortePct >= 14 ? ride.effort.fortePct + '%' : ''}</div>` : ''}
-        </div>
-        <div class="effort-legend">
-          <span><i class="lg-sq bom"></i> Leve ${ride.effort.levePct}%</span>
-          <span><i class="lg-sq mod"></i> Moderado ${ride.effort.modPct}%</span>
-          <span><i class="lg-sq ok"></i> Forte ${ride.effort.fortePct}%</span>
-        </div>
-
-        <!-- Pacing em 4 Blocos (Q1..Q4) -->
-        ${ride.quarters && ride.quarters.length === 4 ? `
-          <div class="lbl" style="margin-top:14px">Pacing por Quarto do Pedal</div>
-          <div class="quarter-grid">
-            ${ride.quarters.map(q => `
-              <div class="q-cell">
-                <div class="q-lbl">${q.label}</div>
-                <div class="q-spd">${q.speed}<span>k</span></div>
-                <div class="q-hr">${q.hr ? q.hr + ' bpm' : '--'}</div>
-                <div class="q-w ${q.windTag === 'contra' ? 'contra' : ''}">${q.windTag}</div>
-              </div>
+    // 1. HERO TRADUZIDO + SELETOR DE PEDAIS + DETALHES TÉCNICOS OPCIONAIS
+    if (heroSlot) {
+      heroSlot.innerHTML = `
+        ${rides.length > 1 ? `
+          <div class="ride-selector" style="margin-top:12px">
+            ${rides.slice(0, 8).map((r, i) => `
+              <button type="button" class="ride-pill ${i === safeIdx ? 'on' : ''}"
+                      onclick="window.FloripaVelo.Views.Rides.selectRide(${i})">
+                <b>${formatDateShort(r.date).split(',')[1]?.trim() || r.date.slice(5)}</b>
+                <span>${r.km} km</span>
+              </button>
             `).join('')}
           </div>
         ` : ''}
-      </div>
-    `;
 
-    // 2. CONSISTÊNCIA SEM CULPA (ANTI-STREAK 6 SEMANAS)
-    const cons = data.consistency;
-    if (cons && cons.days42) {
-      html += `
-        <div class="card">
-          <div class="lbl">Consistência Sem Culpa · Últimas 6 Semanas</div>
-          <div class="sub">
-            <b>${cons.activeDays} pedais</b> no período ·
-            <b>${cons.naPazPct}%</b> na paz ·
-            <b>${cons.fortePct}%</b> moderado/forte
+        <div class="hero" style="margin-top:10px">
+          <div class="ride-hero-top">
+            <div>
+              <div class="lbl">${formatDateShort(ride.date)} · ${String(ride.startHour).padStart(2, '0')}h</div>
+              <div class="ride-title">${esc(ride.name)}</div>
+            </div>
+            <span class="effort-badge ${badgeClass}">${esc(ride.effort.badgeLabel)}</span>
           </div>
-          <div class="anti-streak-grid">
-            ${cons.days42.map(day => `
-              <div class="as-cell ${day.badge || 'empty'}" title="${day.date}${day.km ? ` · ${day.km} km` : ''}"></div>
-            `).join('')}
+
+          <div class="ride-summary-line">
+            <span class="ride-big-km">${ride.km} <span>km</span></span>
+            <div class="ride-quick-meta">
+              <div><b>${formatMinutes(ride.movingMin)}</b> pedalando</div>
+              <div><b>${ride.avgSpeed} km/h</b> média${ride.avgHr ? ` · <b>${ride.avgHr}</b> bpm` : ''}</div>
+            </div>
           </div>
-          <div class="chart-legend" style="margin-top:8px">
-            <span><i class="lg-sq bom"></i> Na Paz (base)</span>
-            <span><i class="lg-sq ok"></i> Empolgou / No Talo</span>
+
+          <!-- 3 Traduções Diretas (sem sopa de números) -->
+          <div class="ride-takeaways">
+            <div class="rt-row">
+              <span class="rt-tag">Vento</span>
+              <div>${windTranslation}</div>
+            </div>
+            <div class="rt-row">
+              <span class="rt-tag ${badgeClass === 'na_paz' ? '' : 'warn'}">Esforço</span>
+              <div>${heartTranslation}</div>
+            </div>
+            <div class="rt-row">
+              <span class="rt-tag ${ride.cardiacDrift != null && ride.cardiacDrift > 8.5 ? 'warn' : ''}">Energia</span>
+              <div>${energyTranslation}</div>
+            </div>
           </div>
-        </div>
-      `;
-    }
 
-    // 3. EFICIÊNCIA DO MOTOR AO LONGO DO TEMPO
-    const effs = data.efficiencyTrend || [];
-    if (effs.length >= 2) {
-      const minEff = Math.min(...effs.map(e => e.eff)) - 1.2;
-      const maxEff = Math.max(...effs.map(e => e.eff)) + 0.5;
-      const firstEff = effs[0].eff;
-      const lastEff = effs[effs.length - 1].eff;
-      const diffPct = Math.round(((lastEff - firstEff) / Math.max(1, firstEff)) * 100);
+          <!-- Detalhes Técnicos Opcionais (Pacing Q1–Q4 + Barra de Esforço + Motor) -->
+          <button type="button" class="tech-toggle-btn" onclick="window.FloripaVelo.Views.Rides.toggleTechDetails()">
+            ${this.showTechDetails ? 'Ocultar pacing & detalhes ▲' : 'Ver pacing (Q1–Q4) & zonas ▼'}
+          </button>
 
-      html += `
-        <div class="card">
-          <div class="lbl">Eficiência do Motor · Evolução Real</div>
-          <div class="sub">
-            Quanto de velocidade real (sem vento) você entrega por batimento. Sobe até nos pedais leves!
-            ${diffPct !== 0 ? `<b style="color:var(--ink)"> (${diffPct > 0 ? '+' : ''}${diffPct}% no período)</b>` : ''}
-          </div>
-          <div class="eff-chart">
-            ${effs.map(pt => {
-              const hPx = Math.max(18, Math.round(((pt.eff - minEff) / Math.max(1, maxEff - minEff)) * 78));
-              const cls = pt.badge === 'na_paz' ? 'bom' : 'ok';
-              return `
-                <div class="eff-col ${cls}">
-                  <span class="eff-val">${pt.eff}</span>
-                  <i style="height:${hPx}px"></i>
-                  <span class="eff-dt">${pt.date.slice(8, 10)}/${pt.date.slice(5, 7)}</span>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    // 4. PASSAPORTE VISUAL DE FLORIPA + MESMO TRECHO, OUTRO VOCÊ
-    const passport = data.passport || [];
-    const unlockedCount = passport.filter(p => p.unlocked).length;
-    const sortedPassport = [...passport].sort((a, b) => (b.unlocked ? 1 : 0) - (a.unlocked ? 1 : 0) || b.visits - a.visits);
-
-    html += `
-      <div class="card">
-        <div class="lbl">Passaporte de Floripa & Mesmo Trecho</div>
-        <div class="sub">
-          Trechos icônicos acendem automaticamente pelo GPS do Garmin. Quando você repete um trecho, comparamos seu esforço antes × hoje.
-        </div>
-
-        <div class="passport-poster">
-          ${this.renderPassportSvg(passport)}
-          <div class="passport-counter">
-            <div class="pc-num">${unlockedCount}<span>/${passport.length}</span></div>
-            <div class="pc-lbl">trechos<br>conquistados</div>
-          </div>
-        </div>
-
-        <div style="margin-top:10px">
-          ${sortedPassport.map(seg => `
-            <div class="pt passport-item ${seg.unlocked ? 'unlocked' : 'locked'}">
-              <div class="f" style="margin:0;justify-content:space-between;align-items:baseline">
-                <b>${esc(seg.nome)}</b>
-                <span class="tag ${seg.unlocked ? '' : 'o'}" style="${seg.unlocked ? '' : 'background:#E4E0D6;color:#6D6A62'}">
-                  ${seg.unlocked ? `${seg.visits}x · ${seg.firstDate.slice(8, 10)}/${seg.firstDate.slice(5, 7)}` : 'A explorar'}
-                </span>
+          ${this.showTechDetails ? `
+            <div class="tech-details-panel">
+              <div class="lbl" style="margin-top:4px">Distribuição de Esforço</div>
+              <div class="effort-bar">
+                ${ride.effort.levePct > 0 ? `<div class="eb-leve" style="width:${ride.effort.levePct}%">${ride.effort.levePct >= 14 ? ride.effort.levePct + '%' : ''}</div>` : ''}
+                ${ride.effort.modPct > 0 ? `<div class="eb-mod" style="width:${ride.effort.modPct}%">${ride.effort.modPct >= 14 ? ride.effort.modPct + '%' : ''}</div>` : ''}
+                ${ride.effort.fortePct > 0 ? `<div class="eb-forte" style="width:${ride.effort.fortePct}%">${ride.effort.fortePct >= 14 ? ride.effort.fortePct + '%' : ''}</div>` : ''}
               </div>
-              <div class="sub" style="font-size:11.5px;margin-top:2px">${esc(seg.regiao)}</div>
-              ${seg.firstPass && seg.latestPass ? `
-                <div class="seg-compare">
-                  <span>1ª vez: ${seg.firstPass.hr ? seg.firstPass.hr + ' bpm' : seg.firstPass.speed + ' km/h'} (${seg.firstPass.wind} km/h vento)</span>
-                  <span>Última: ${seg.latestPass.hr ? seg.latestPass.hr + ' bpm' : seg.latestPass.speed + ' km/h'} (${seg.latestPass.wind} km/h)</span>
-                  ${seg.hrDelta != null ? `
-                    <b class="${seg.hrDelta <= 0 ? 'good' : ''}">
-                      ${seg.hrDelta < 0
-                        ? `${seg.hrDelta} bpm a menos${seg.windDelta > 0 ? ` mesmo com +${seg.windDelta} km/h de vento` : ''}`
-                        : seg.hrDelta === 0 ? 'Mesmo custo cardíaco' : `+${seg.hrDelta} bpm (ritmo mais forte)`}
-                    </b>
-                  ` : ''}
+              <div class="effort-legend">
+                <span><i class="lg-sq bom"></i> Leve ${ride.effort.levePct}%</span>
+                <span><i class="lg-sq mod"></i> Moderado ${ride.effort.modPct}%</span>
+                <span><i class="lg-sq ok"></i> Forte ${ride.effort.fortePct}%</span>
+              </div>
+
+              ${ride.quarters && ride.quarters.length === 4 ? `
+                <div class="lbl" style="margin-top:12px">Ritmo por Quarto do Pedal</div>
+                <div class="quarter-grid">
+                  ${ride.quarters.map(q => `
+                    <div class="q-cell">
+                      <div class="q-lbl">${q.label}</div>
+                      <div class="q-spd">${q.speed}<span>k</span></div>
+                      <div class="q-hr">${q.hr ? q.hr + ' bpm' : '--'}</div>
+                      <div class="q-w ${q.windTag === 'contra' ? 'contra' : ''}">${q.windTag}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+
+              ${ride.motorEff != null ? `
+                <div class="sub" style="color:#A8A8A0;font-family:var(--mono);font-size:11px;margin-top:10px">
+                  Índice de eficiência do motor neste pedal: <b style="color:var(--volt)">${ride.motorEff}</b> (km/h reais por 100 bpm)
                 </div>
               ` : ''}
             </div>
-          `).join('')}
+          ` : ''}
         </div>
-      </div>
-    `;
+      `;
+    }
 
-    // 5. MARCOS NATURAIS AUTOMÁTICOS
-    const ms = data.milestones || {};
-    html += `
-      <div class="card">
-        <div class="lbl">Marcos Naturais (Garmin)</div>
-        <div class="milestones-grid">
-          <div>
-            <span>Maior pedal</span>
-            <b>${ms.maxKm ? ms.maxKm.km + ' km' : '--'}</b>
-            <small>${ms.maxKm ? ms.maxKm.date.slice(8, 10) + '/' + ms.maxKm.date.slice(5, 7) : ''}</small>
-          </div>
-          <div>
-            <span>Maior tempo</span>
-            <b>${ms.maxMin ? formatMinutes(ms.maxMin.min) : '--'}</b>
-            <small>${ms.maxMin ? ms.maxMin.date.slice(8, 10) + '/' + ms.maxMin.date.slice(5, 7) : ''}</small>
-          </div>
-          <div>
-            <span>Maior vento</span>
-            <b>${ms.maxWind ? ms.maxWind.wind + ' km/h' : '--'}</b>
-            <small>${ms.maxWind ? ms.maxWind.date.slice(8, 10) + '/' + ms.maxWind.date.slice(5, 7) : ''}</small>
-          </div>
-          <div>
-            <span>Melhor estabilidade</span>
-            <b>${ms.bestDrift ? '+' + ms.bestDrift.drift + '%' : '--'}</b>
-            <small>${ms.bestDrift ? 'deriva em ' + ms.bestDrift.km + ' km' : 'pedais ≥ 40m'}</small>
-          </div>
+    // 2. RODAPÉ DO MAPA REAL + SOMENTE TRECHOS REALMENTE REPETIDOS (ZERO LISTA FIXA ARTIFICIAL)
+    if (mapFooter) {
+      const ms = data.milestones || {};
+      const repeated = (data.passport || []).filter(p => p.visits >= 2 && p.firstPass && p.latestPass);
+
+      mapFooter.innerHTML = `
+        <div class="map-stats-line">
+          <span><b>${data.totalRides90d || rides.length}</b> pedais (90d)</span>
+          ${ms.maxKm ? `<span>Maior: <b>${ms.maxKm.km} km</b></span>` : ''}
+          ${ms.maxWind ? `<span>Maior vento: <b>${ms.maxWind.wind} km/h</b></span>` : ''}
         </div>
-      </div>
-    `;
 
-    el.innerHTML = html;
+        ${repeated.length ? `
+          <div style="margin-top:12px;border-top:1px solid var(--ln);padding-top:10px">
+            <div class="lbl" style="color:var(--ink)">Trechos que Você Repetiu (Antes × Hoje)</div>
+            ${repeated.map(seg => `
+              <div class="seg-compare" style="margin-top:6px">
+                <div style="display:flex;justify-content:space-between;align-items:baseline">
+                  <b style="color:var(--ink);margin:0;font-size:12.5px">${esc(seg.nome)}</b>
+                  <span>${seg.visits}x</span>
+                </div>
+                <span>1ª vez: ${seg.firstPass.hr ? seg.firstPass.hr + ' bpm' : seg.firstPass.speed + ' km/h'} (${seg.firstPass.wind} km/h vento) → Última: ${seg.latestPass.hr ? seg.latestPass.hr + ' bpm' : seg.latestPass.speed + ' km/h'} (${seg.latestPass.wind} km/h)</span>
+                ${seg.hrDelta != null ? `
+                  <b class="${seg.hrDelta <= 0 ? 'good' : ''}">
+                    ${seg.hrDelta < 0
+                      ? `${seg.hrDelta} bpm a menos${seg.windDelta > 0 ? ` mesmo com +${seg.windDelta} km/h de vento` : ''}`
+                      : seg.hrDelta === 0 ? 'Mesmo esforço cardíaco' : `+${seg.hrDelta} bpm (ritmo mais forte)`}
+                  </b>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+        ` : `
+          <div class="sub" style="font-size:11.5px;margin-top:8px">
+            Assim que você repetir algum trecho 2 ou mais vezes, o comparativo automático <b>Antes × Hoje</b> aparece aqui.
+          </div>
+        `}
+      `;
+    }
+
+    // 3. CARD ÚNICO E LIMPO: CONSISTÊNCIA SEM CULPA + EFICIÊNCIA DO MOTOR
+    if (evoSlot) {
+      const cons = data.consistency;
+      const effs = data.efficiencyTrend || [];
+      let effBlock = '';
+
+      if (effs.length >= 2) {
+        const minEff = Math.min(...effs.map(e => e.eff)) - 1.2;
+        const maxEff = Math.max(...effs.map(e => e.eff)) + 0.5;
+        const diffPct = Math.round(((effs[effs.length - 1].eff - effs[0].eff) / Math.max(1, effs[0].eff)) * 100);
+        const effMsg = diffPct >= 3
+          ? `Seu motor rendeu <b>+${diffPct}% mais eficiência</b> entre o primeiro e o último pedal (mesmo descontando vento).`
+          : diffPct <= -3
+            ? `Eficiência oscilou ${diffPct}% — normal quando há pedais mais longos ou cansaço acumulado.`
+            : 'Eficiência estável — ótima consistência de base.';
+
+        effBlock = `
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--ln)">
+            <div class="lbl">Eficiência Real do Motor</div>
+            <div class="sub">${effMsg}</div>
+            <div class="eff-chart">
+              ${effs.map(pt => {
+                const hPx = Math.max(18, Math.round(((pt.eff - minEff) / Math.max(1, maxEff - minEff)) * 70));
+                const cls = pt.badge === 'na_paz' ? 'bom' : 'ok';
+                return `
+                  <div class="eff-col ${cls}">
+                    <span class="eff-val">${pt.eff}</span>
+                    <i style="height:${hPx}px"></i>
+                    <span class="eff-dt">${pt.date.slice(8, 10)}/${pt.date.slice(5, 7)}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      evoSlot.innerHTML = `
+        <div class="card">
+          <div class="lbl">Consistência & Equilíbrio · Últimas 6 Semanas</div>
+          <div class="sub">
+            <b>${cons ? cons.activeDays : rides.length} pedais</b> no período ·
+            <b>${cons ? cons.naPazPct : 100}%</b> na paz ·
+            <b>${cons ? cons.fortePct : 0}%</b> moderado/forte
+          </div>
+          ${cons && cons.days42 ? `
+            <div class="anti-streak-grid">
+              ${cons.days42.map(day => `
+                <div class="as-cell ${day.badge || 'empty'}" title="${day.date}${day.km ? ` · ${day.km} km` : ''}"></div>
+              `).join('')}
+            </div>
+            <div class="chart-legend" style="margin-top:8px">
+              <span><i class="lg-sq bom"></i> Na Paz (base)</span>
+              <span><i class="lg-sq ok"></i> Empolgou / No Talo</span>
+            </div>
+          ` : ''}
+          ${effBlock}
+        </div>
+      `;
+    }
   }
 };

@@ -31,9 +31,11 @@ window.FloripaVelo.App = {
     const currentView = window.FloripaVelo.Utils.$(`#v-${tabName}`);
     if (currentView) currentView.scrollTop = 0;
 
-    // Inicializa/redimensiona o mapa Leaflet quando a aba Radar fica visível
+    // Inicializa/redimensiona mapas Leaflet quando as abas ficam visíveis
     if (tabName === 'radar' && window.FloripaVelo.Views.Radar) {
       window.FloripaVelo.Views.Radar.onShow();
+    } else if (tabName === 'pedais' && window.FloripaVelo.Views.Rides) {
+      window.FloripaVelo.Views.Rides.onShow();
     }
   },
 

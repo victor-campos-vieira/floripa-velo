@@ -169,7 +169,11 @@ window.FloripaVelo.Garmin = {
           { id: 'expressa_sul', nome: 'Via Expressa Sul', speed: 19.1, adjSpeed: 21.5, hr: 156, wind: 21 },
           { id: 'aeroporto', nome: 'Boulevard 14/32 (Aeroporto)', speed: 18.8, adjSpeed: 20.9, hr: 159, wind: 21 }
         ],
-        miniTrack: [[18, 12], [35, 10], [50, 14], [48, 28], [56, 44], [52, 56], [46, 52], [44, 34], [34, 18], [20, 14]],
+        mapCoords: [
+          [-27.5849, -48.5495], [-27.5836, -48.5432], [-27.5832, -48.5364], [-27.5825, -48.5295],
+          [-27.5849, -48.5495], [-27.5924, -48.5594], [-27.6032, -48.5458], [-27.6218, -48.5335],
+          [-27.6425, -48.5240], [-27.6545, -48.5278], [-27.6615, -48.5360], [-27.6708, -48.5472]
+        ],
         chronicle: 'Passou por Beira-Mar Norte e Via Expressa Sul. O vento (21 km/h de S) segurou cerca de 1.9 km/h na média — ritmo real equivalente a 21.3 km/h sem vento. Ritmo empolgado com deriva cardíaca de +9.4% na 2ª metade — segurar um pouco mais no início deixa o final bem mais leve.'
       },
       {
@@ -202,7 +206,10 @@ window.FloripaVelo.Garmin = {
           { id: 'ponte', nome: 'Ponte Hercílio Luz', speed: 17.5, adjSpeed: 18.8, hr: 142, wind: 14 },
           { id: 'bm_cont', nome: 'Beira-Mar Continental', speed: 19.8, adjSpeed: 20.1, hr: 136, wind: 11 }
         ],
-        miniTrack: [[76, 18], [58, 16], [42, 24], [28, 30], [16, 20], [18, 12], [30, 28], [52, 22], [74, 18]],
+        mapCoords: [
+          [-27.5825, -48.5295], [-27.5836, -48.5432], [-27.5882, -48.5546], [-27.5940, -48.5656],
+          [-27.5935, -48.5744], [-27.5888, -48.5812], [-27.5802, -48.5865], [-27.5752, -48.5868]
+        ],
         chronicle: 'Passou por Beira-Mar Norte e Ponte Hercílio Luz. Clima colaborou: vento calmo (12 km/h) e sensação de 23°. Fôlego sobrando até o fim (deriva de apenas 3.2%) — construção de base perfeita.'
       },
       {
@@ -235,7 +242,10 @@ window.FloripaVelo.Garmin = {
           { id: 'ponte', nome: 'Ponte Hercílio Luz', speed: 17.2, adjSpeed: 18.1, hr: 148, wind: 16 },
           { id: 'bm_cont', nome: 'Beira-Mar Continental', speed: 19.1, adjSpeed: 19.8, hr: 143, wind: 13 }
         ],
-        miniTrack: [[82, 22], [60, 18], [40, 26], [20, 32], [14, 12], [24, 28], [46, 24], [80, 22]],
+        mapCoords: [
+          [-27.5849, -48.5495], [-27.5940, -48.5656], [-27.5935, -48.5744], [-27.5888, -48.5812],
+          [-27.5852, -48.5852], [-27.5752, -48.5868], [-27.5948, -48.6062], [-27.6085, -48.6152]
+        ],
         chronicle: 'Passou por Beira-Mar Norte e Ponte Hercílio Luz. O vento (16 km/h de NE) segurou cerca de 0.9 km/h na média. Ritmo controlado na zona leve (62% base): é exatamente isso que faz evoluir sem desgaste.'
       }
     ];

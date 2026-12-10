@@ -364,21 +364,14 @@ function analyzeRide(act, rawStreams, weatherByHour, maxHrRef) {
     }
   }
 
-  // Mini traço GPS normalizado (0..100) para cartão-postal minimalista
+  // Coordenadas reais compactas (~70 pontos) para desenhar suas linhas reais no mapa da aba Pedais
   const gpsPts = samples.filter(s => s.lat != null && s.lng != null);
-  let miniTrack = [];
-  if (gpsPts.length >= 6) {
-    const trStep = Math.max(1, Math.floor(gpsPts.length / 48));
-    const sampled = gpsPts.filter((_, idx) => idx % trStep === 0);
-    const minLat = Math.min(...sampled.map(p => p.lat));
-    const maxLat = Math.max(...sampled.map(p => p.lat));
-    const minLng = Math.min(...sampled.map(p => p.lng));
-    const maxLng = Math.max(...sampled.map(p => p.lng));
-    const span = Math.max(0.002, maxLat - minLat, maxLng - minLng);
-    miniTrack = sampled.map(p => [
-      Math.round(((p.lng - minLng) / span) * 84 + 8),
-      Math.round((1 - (p.lat - minLat) / span) * 52 + 6)
-    ]);
+  let mapCoords = [];
+  if (gpsPts.length >= 4) {
+    const trStep = Math.max(1, Math.floor(gpsPts.length / 72));
+    mapCoords = gpsPts
+      .filter((_, idx) => idx % trStep === 0 || idx === gpsPts.length - 1)
+      .map(p => [+p.lat.toFixed(4), +p.lng.toFixed(4)]);
   }
 
   // Crônica automática de 3 linhas (direta, humana, sem clichê)
@@ -434,7 +427,7 @@ function analyzeRide(act, rawStreams, weatherByHour, maxHrRef) {
     motorEff,
     quarters,
     segments: matchedSegments,
-    miniTrack,
+    mapCoords,
     chronicle: parts.join(' '),
     hasStreams: samples.length > 0
   };
