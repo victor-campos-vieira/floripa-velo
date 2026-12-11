@@ -64,7 +64,9 @@ function dirShort(deg) {
 }
 
 function isoDateOffset(daysBack) {
-  const d = new Date(Date.now() - daysBack * 86400000);
+  // Horário de Florianópolis / Brasília (UTC-3)
+  const brtNow = Date.now() - 3 * 3600000;
+  const d = new Date(brtNow - daysBack * 86400000);
   return d.toISOString().slice(0, 10);
 }
 
@@ -471,7 +473,7 @@ function summarizeLightRide(act, maxHrRef) {
 // Busca e analisa um pedal individual com cache de borda Cloudflare (30 dias)
 async function getAnalyzedRideCached(act, env, maxHrRef, requestUrl) {
   const cache = caches.default;
-  const cacheKey = new Request(`${new URL(requestUrl).origin}/__cache/ride_v1_${act.id}`);
+  const cacheKey = new Request(`${new URL(requestUrl).origin}/__cache/ride_v2_${act.id}`);
   const hit = await cache.match(cacheKey);
   if (hit) {
     return hit.json();
@@ -506,6 +508,15 @@ async function getAnalyzedRideCached(act, env, maxHrRef, requestUrl) {
   return analyzed;
 }
 
+async function safePinEquals(a, b) {
+  const enc = new TextEncoder();
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(String(a || ''))),
+    crypto.subtle.digest('SHA-256', enc.encode(String(b || '')))
+  ]);
+  return crypto.subtle.timingSafeEqual(ha, hb);
+}
+
 // ============================================================================
 // HANDLER PRINCIPAL DO WORKER
 // ============================================================================
@@ -522,10 +533,11 @@ export default {
       return jsonResponse({ ok: false, error: 'INTERVALS_API_KEY não configurada no Cloudflare Worker.' }, 500);
     }
 
-    // Proteção por PIN pessoal (APP_PIN)
+    // Proteção por PIN pessoal (APP_PIN) com comparação em tempo constante
     if (env.APP_PIN) {
       const providedPin = request.headers.get('X-App-Pin') || url.searchParams.get('pin') || '';
-      if (providedPin !== String(env.APP_PIN)) {
+      const valid = await safePinEquals(providedPin, env.APP_PIN);
+      if (!valid) {
         return jsonResponse({ ok: false, error: 'PIN inválido ou não informado.' }, 401);
       }
     }
@@ -559,14 +571,14 @@ export default {
       if (path === '/sync') {
         const days = Math.min(180, Math.max(14, parseInt(url.searchParams.get('days') || '90', 10)));
         const oldest = isoDateOffset(days);
-        const newest = isoDateOffset(0);
+        const newest = isoDateOffset(-1);
 
         const [athlete, rawActs] = await Promise.all([
           fetchIntervals('/athlete/0', env).catch(() => ({})),
           fetchIntervals(`/athlete/0/activities?oldest=${oldest}&newest=${newest}`, env)
         ]);
 
-        const bikeTypes = new Set(['Ride', 'MountainBikeRide', 'GravelRide', 'EBikeRide', 'Handcycle']);
+        const bikeTypes = new Set(['Ride', 'MountainBikeRide', 'GravelRide', 'EBikeRide', 'EMountainBikeRide', 'Handcycle']);
         const bikeActs = (Array.isArray(rawActs) ? rawActs : [])
           .filter(a => bikeTypes.has(a.type) && (a.distance || 0) >= 1500 && !a.trainer)
           .sort((a, b) => String(b.start_date_local || '').localeCompare(String(a.start_date_local || '')));
@@ -713,7 +725,10 @@ function buildAggregates(analyzedRides, lightHistory, athlete, maxHrRef) {
   let recentLoad = null;
   if (analyzedRides.length) {
     const last = analyzedRides[0];
-    const lastMs = new Date(last.startLocal).getTime();
+    const startIso = last.startLocal && !(last.startLocal.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(last.startLocal))
+      ? `${last.startLocal}-03:00`
+      : last.startLocal;
+    const lastMs = new Date(startIso).getTime();
     const hoursAgo = isNaN(lastMs) ? 999 : Math.round((Date.now() - lastMs) / 3600000);
     if (hoursAgo >= 0 && hoursAgo <= 36) {
       const isHeavy = last.effort.badge === 'no_talo' || last.effort.badge === 'empolgou' || last.km >= 32;
