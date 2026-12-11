@@ -106,8 +106,8 @@ window.FloripaVelo.Garmin = {
     const cfg = window.FloripaVelo.State.garminConfig;
     const cached = window.FloripaVelo.State.garminData;
 
-    // Cache de 10 minutos para evitar chamadas repetidas sem necessidade
-    if (!force && cached && cached.syncedAt) {
+    // Cache de 10 minutos (ignora cache antigo sem periodStats/zonas novas do Worker)
+    if (!force && cached && cached.syncedAt && cached.periodStats) {
       const ageMs = Date.now() - new Date(cached.syncedAt).getTime();
       if (ageMs < 10 * 60 * 1000) return cached;
     }
@@ -116,7 +116,7 @@ window.FloripaVelo.Garmin = {
     this.lastError = '';
     try {
       const base = this.getWorkerUrl();
-      const res = await fetch(`${base}/sync?days=90`, {
+      const res = await fetch(`${base}/sync?days=365`, {
         headers: cfg.pin ? { 'X-App-Pin': String(cfg.pin).trim() } : {}
       });
       const json = await res.json().catch(() => ({}));

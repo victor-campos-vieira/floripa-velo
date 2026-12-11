@@ -14,7 +14,7 @@ window.FloripaVelo.Views = window.FloripaVelo.Views || {};
 window.FloripaVelo.Views.Today = {
   chartMode: 'geral',
   selectedHourIdx: null,
-  turnDuration: 60,
+  turnDuration: (window.FloripaVelo.State && window.FloripaVelo.State.savedTurnMins) || 60,
   turnCorridor: null,
   _ctx: null,
 
@@ -41,9 +41,39 @@ window.FloripaVelo.Views.Today = {
     if (newChartEl) newChartEl.scrollLeft = savedScroll;
   },
 
-  setTurnDuration(val) {
-    this.turnDuration = val === 'sunset' ? 'sunset' : +val;
+  formatDurationLabel(val) {
+    if (val === 'sunset') return 'Até o sol';
+    const mins = Math.max(30, Math.min(240, +val || 60));
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h === 0) return `${m} min`;
+    return m > 0 ? `${h}h${String(m).padStart(2, '0')}` : `${h} hora${h > 1 ? 's' : ''}`;
+  },
+
+  setTurnDuration(val, liveDrag = false) {
+    const next = val === 'sunset' ? 'sunset' : Math.max(30, Math.min(240, Math.round((+val || 60) / 10) * 10));
+    this.turnDuration = next;
+    if (window.FloripaVelo.State && window.FloripaVelo.State.saveTurnMins) {
+      window.FloripaVelo.State.saveTurnMins(next);
+    }
+
+    if (liveDrag && this._ctx) {
+      // Atualiza só o rótulo e o resultado sem recriar o slider (mantém arrasto 60fps no iOS)
+      const valEl = window.FloripaVelo.Utils.$('#turn-time-display');
+      const slotEl = window.FloripaVelo.Utils.$('#turn-result-slot');
+      const sunBtn = window.FloripaVelo.Utils.$('#turn-sunset-btn');
+      if (valEl) valEl.textContent = this.formatDurationLabel(next);
+      if (sunBtn) sunBtn.classList.toggle('on', next === 'sunset');
+      if (slotEl) slotEl.innerHTML = this.buildTurnResultHtml(this._ctx);
+      return;
+    }
+
     if (!this.updateTurnCardPartial()) this.render();
+  },
+
+  stepTurnDuration(delta) {
+    const base = this.turnDuration === 'sunset' ? 60 : (+this.turnDuration || 60);
+    this.setTurnDuration(Math.max(30, Math.min(240, base + delta)), false);
   },
 
   setTurnCorridor(id) {
@@ -186,22 +216,14 @@ window.FloripaVelo.Views.Today = {
     `;
   },
 
-  // Card unificado: Rumo do Vento + Calculadora de Meia-Volta
-  buildTurnCardInner(ctx) {
+  // Calcula apenas o bloco de resultado da Meia-Volta (usado também no arrasto ao vivo do slider)
+  buildTurnResultHtml(ctx) {
     const { config, destinations, weather, currentIdx, currentHourData, m, now, garminData } = ctx;
     const Utils = window.FloripaVelo.Utils;
-    const { esc, pad2 } = Utils;
+    const { pad2 } = Utils;
     const Config = window.FloripaVelo.Config;
     const Weather = window.FloripaVelo.Weather;
 
-    const isNightNow = !m.isDaylight;
-    const isSundayMorning = now.getDay() === 0 && now.getHours() >= 8 && now.getHours() <= 12;
-    const windStrategy = Config.getFloripaWindStrategy(currentHourData.v, currentHourData.d, {
-      isNight: isNightNow,
-      isSundayMorning
-    });
-
-    // Ordena opções colocando primeiro o rumo contra o vento (ida contra -> volta a favor!)
     const rawOpts = Config.getTurnaroundOptions(config, destinations);
     const turnOpts = rawOpts.map(opt => {
       const hw = currentHourData.v * Math.cos((opt.bearing - currentHourData.d) * Math.PI / 180);
@@ -238,6 +260,77 @@ window.FloripaVelo.Views.Today = {
     const backPct = 100 - outPct;
 
     return `
+      ${isSunsetMode && !sunsetBudget ? `
+        <div class="sub" style="margin-top:8px;color:var(--ac);font-weight:700">
+          Já escureceu (ou falta menos de 25 min pro pôr do sol às ${m.sunsetTime}) · simulando 1 hora de pedal noturno.
+        </div>
+      ` : ''}
+
+      <div class="turn-result">
+        <div class="turn-hero-row">
+          <div>
+            <div class="lbl" style="color:#A8A8A0">Faça meia-volta às</div>
+            <div class="turn-clock">${turnTimeStr}</div>
+          </div>
+          <div class="turn-meta-right">
+            <div>Chegada: <b>${arrTimeStr}</b></div>
+            <div>Alcance: <b>~${turn.oneWayKm} km</b> ida</div>
+            <div>Total: <b>~${turn.totalKm} km</b></div>
+          </div>
+        </div>
+
+        <div class="turn-split-bar">
+          <div class="turn-seg-out" style="width:${outPct}%">Ida ${turn.outMinutes}m</div>
+          <div class="turn-seg-back" style="width:${backPct}%">Volta ${turn.backMinutes}m</div>
+        </div>
+
+        <div class="turn-legs">
+          <div><b>Ida (${turn.outMinutes} min):</b> ~${turn.speedOut} km/h (${turn.outDesc})</div>
+          <div><b>Volta (${turn.backMinutes} min):</b> ~${turn.speedBack} km/h (${turn.backDesc})</div>
+        </div>
+
+        ${effectiveTotalMins >= 90 ? `
+          <div class="sub" style="margin-top:8px;color:#C8C6BE;font-size:11.5px;border-top:1px solid #2A2A2A;padding-top:7px">
+            <b style="color:var(--volt)">Pedal longo (${this.formatDurationLabel(effectiveTotalMins)}):</b> leve 2 garrafas e um carbo simples (banana, paçoca ou gel) para não quebrar na volta.
+          </div>
+        ` : ''}
+
+        ${turn.naiveLateMins >= 4 ? `
+          <div class="turn-warn">
+            Se você virasse na metade do tempo (50/50), chegaria <b>${turn.naiveLateMins} min atrasado</b> por causa do vento contra na volta.
+          </div>
+        ` : ''}
+      </div>
+    `;
+  },
+
+  // Card unificado: Rumo do Vento + Calculadora de Meia-Volta
+  buildTurnCardInner(ctx) {
+    const { config, destinations, currentHourData, m, now, garminData } = ctx;
+    const { esc } = window.FloripaVelo.Utils;
+    const Config = window.FloripaVelo.Config;
+
+    const isNightNow = !m.isDaylight;
+    const isSundayMorning = now.getDay() === 0 && now.getHours() >= 8 && now.getHours() <= 12;
+    const windStrategy = Config.getFloripaWindStrategy(currentHourData.v, currentHourData.d, {
+      isNight: isNightNow,
+      isSundayMorning
+    });
+
+    const rawOpts = Config.getTurnaroundOptions(config, destinations);
+    const turnOpts = rawOpts.map(opt => {
+      const hw = currentHourData.v * Math.cos((opt.bearing - currentHourData.d) * Math.PI / 180);
+      return { ...opt, hw, ideal: currentHourData.v >= 8 && hw >= 4 };
+    }).sort((a, b) => b.hw - a.hw);
+
+    const activeCorridor = turnOpts.find(c => c.id === this.turnCorridor) || turnOpts[0];
+    this.turnCorridor = activeCorridor.id;
+
+    const isSunsetMode = this.turnDuration === 'sunset';
+    const sliderVal = isSunsetMode ? 60 : Math.max(30, Math.min(240, +this.turnDuration || 60));
+    const calibratedSpeed = garminData && garminData.calibration && garminData.calibration.baseSpeedKmh;
+
+    return `
       <div class="f" style="margin:0;justify-content:space-between;align-items:center">
         <div class="lbl" style="margin:0">Rumo & Meia-Volta</div>
         ${calibratedSpeed ? `<span class="tag" style="margin:0">Garmin · ${calibratedSpeed} km/h</span>` : ''}
@@ -248,14 +341,27 @@ window.FloripaVelo.Views.Today = {
 
       <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ln)">
         <div class="lbl" style="font-size:9px">Quanto tempo você tem (saindo agora)</div>
-        <div class="filter-tabs" style="margin-top:4px">
-          <button type="button" class="filter-tab ${this.turnDuration === 45 ? 'on' : ''}" onclick="window.FloripaVelo.Views.Today.setTurnDuration(45)">45 min</button>
-          <button type="button" class="filter-tab ${this.turnDuration === 60 ? 'on' : ''}" onclick="window.FloripaVelo.Views.Today.setTurnDuration(60)">1 hora</button>
-          <button type="button" class="filter-tab ${this.turnDuration === 90 ? 'on' : ''}" onclick="window.FloripaVelo.Views.Today.setTurnDuration(90)">1h30</button>
-          <button type="button" class="filter-tab ${isSunsetMode ? 'on' : ''}" onclick="window.FloripaVelo.Views.Today.setTurnDuration('sunset')">Até o sol</button>
+
+        <div class="turn-time-bar">
+          <div class="turn-time-stepper">
+            <button type="button" class="turn-step-btn" onclick="window.FloripaVelo.Views.Today.stepTurnDuration(-10)" aria-label="Menos 10 minutos">-10</button>
+            <div id="turn-time-display" class="turn-time-val">${this.formatDurationLabel(this.turnDuration)}</div>
+            <button type="button" class="turn-step-btn" onclick="window.FloripaVelo.Views.Today.stepTurnDuration(10)" aria-label="Mais 10 minutos">+10</button>
+          </div>
+          <button type="button" id="turn-sunset-btn" class="turn-sunset-btn ${isSunsetMode ? 'on' : ''}"
+                  onclick="window.FloripaVelo.Views.Today.setTurnDuration('sunset')">
+            Até o sol
+          </button>
         </div>
 
-        <div class="lbl" style="font-size:9px;margin-top:8px">Rumo da sua ida</div>
+        <input type="range" class="turn-slider" min="30" max="240" step="10" value="${sliderVal}"
+               aria-label="Tempo disponível de pedal em minutos"
+               oninput="window.FloripaVelo.Views.Today.setTurnDuration(this.value, true)">
+        <div class="turn-slider-marks">
+          <span>30m</span><span>1h</span><span>2h</span><span>3h</span><span>4h</span>
+        </div>
+
+        <div class="lbl" style="font-size:9px;margin-top:10px">Rumo da sua ida</div>
         <div class="turn-chips">
           ${turnOpts.map(opt => `
             <button type="button" class="turn-chip ${opt.id === activeCorridor.id ? 'on' : ''}"
@@ -265,40 +371,8 @@ window.FloripaVelo.Views.Today = {
           `).join('')}
         </div>
 
-        ${isSunsetMode && !sunsetBudget ? `
-          <div class="sub" style="margin-top:8px;color:var(--ac);font-weight:700">
-            Já escureceu (ou falta menos de 25 min pro pôr do sol às ${m.sunsetTime}) · simulando 1 hora de pedal noturno.
-          </div>
-        ` : ''}
-
-        <div class="turn-result">
-          <div class="turn-hero-row">
-            <div>
-              <div class="lbl" style="color:#A8A8A0">Faça meia-volta às</div>
-              <div class="turn-clock">${turnTimeStr}</div>
-            </div>
-            <div class="turn-meta-right">
-              <div>Chegada: <b>${arrTimeStr}</b></div>
-              <div>Alcance: <b>~${turn.oneWayKm} km</b> ida</div>
-              <div>Total: <b>~${turn.totalKm} km</b></div>
-            </div>
-          </div>
-
-          <div class="turn-split-bar">
-            <div class="turn-seg-out" style="width:${outPct}%">Ida ${turn.outMinutes}m</div>
-            <div class="turn-seg-back" style="width:${backPct}%">Volta ${turn.backMinutes}m</div>
-          </div>
-
-          <div class="turn-legs">
-            <div><b>Ida (${turn.outMinutes} min):</b> ~${turn.speedOut} km/h (${turn.outDesc})</div>
-            <div><b>Volta (${turn.backMinutes} min):</b> ~${turn.speedBack} km/h (${turn.backDesc})</div>
-          </div>
-
-          ${turn.naiveLateMins >= 4 ? `
-            <div class="turn-warn">
-              Se você virasse na metade do tempo (50/50), chegaria <b>${turn.naiveLateMins} min atrasado</b> por causa do vento contra na volta.
-            </div>
-          ` : ''}
+        <div id="turn-result-slot">
+          ${this.buildTurnResultHtml(ctx)}
         </div>
       </div>
     `;

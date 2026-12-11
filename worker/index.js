@@ -191,6 +191,9 @@ function analyzeRide(act, rawStreams, weatherByHour, maxHrRef) {
   let maxWindFaced = 0;
   let lastValidLat = null, lastValidLng = null, lastValidAlt = null, lastValidDist = null;
 
+  const z2Top = (Array.isArray(act.icu_hr_zones) && act.icu_hr_zones[1]) || (act.lthr ? Math.round(act.lthr * 0.89) : Math.round(maxHr * 0.80));
+  const z3Top = (Array.isArray(act.icu_hr_zones) && act.icu_hr_zones[2]) || (act.lthr ? Math.round(act.lthr * 0.94) : Math.round(maxHr * 0.86));
+
   for (let i = 0; i < n; i += step) {
     const tSec = streams.time[i] ?? i;
     const vMs = streams.vel[i] ?? 0;
@@ -206,11 +209,10 @@ function analyzeRide(act, rawStreams, weatherByHour, maxHrRef) {
     const wx = (weatherByHour && (weatherByHour[curHour] || weatherByHour[startHour])) || { v: 0, d: 0, r: 0, sens: 22, temp: 22, mm: 0 };
     if (wx.v > maxWindFaced) maxWindFaced = wx.v;
 
-    // Zonas de esforço (3 faixas limpas)
+    // Zonas de esforço usando os cortes reais do Garmin/Intervals (Z1+Z2 / Z3 / Z4+)
     if (hrVal > 60 && speedKmh >= 5) {
-      const pct = hrVal / maxHr;
-      if (pct < 0.76) zLeve++;
-      else if (pct < 0.85) zMod++;
+      if (hrVal <= z2Top) zLeve++;
+      else if (hrVal <= z3Top) zMod++;
       else zForte++;
       hrSamples++;
     }
@@ -292,18 +294,32 @@ function analyzeRide(act, rawStreams, weatherByHour, maxHrRef) {
   const adjSpeedOverall = Math.round(Math.max(8, avgSpeedRaw + windDelta) * 10) / 10;
   const headwindPct = flatMovingCount >= 6 ? Math.round((headwindCount / flatMovingCount) * 100) : 0;
 
-  // Distribuição 3 faixas + Selo "Freio de Mão"
-  const levePct = hrSamples > 0 ? Math.round((zLeve / hrSamples) * 100) : 60;
-  const modPct = hrSamples > 0 ? Math.round((zMod / hrSamples) * 100) : 30;
-  const fortePct = hrSamples > 0 ? Math.max(0, 100 - levePct - modPct) : 10;
+  // Distribuição 3 faixas usando prioritariamente as zonas reais do Garmin/Intervals (Z1+Z2 / Z3 / Z4+)
+  let levePct = hrSamples > 0 ? Math.round((zLeve / hrSamples) * 100) : 65;
+  let modPct = hrSamples > 0 ? Math.round((zMod / hrSamples) * 100) : 25;
+  let fortePct = hrSamples > 0 ? Math.max(0, 100 - levePct - modPct) : 10;
+  let hasHrData = hrSamples > 0;
+
+  if (Array.isArray(act.icu_hr_zone_times) && act.icu_hr_zone_times.length >= 4) {
+    const zt = act.icu_hr_zone_times.map(v => Number(v) || 0);
+    const totalSec = zt.reduce((a, b) => a + b, 0);
+    if (totalSec >= 60) {
+      const z12 = zt[0] + zt[1];
+      const z3 = zt[2];
+      levePct = Math.round((z12 / totalSec) * 100);
+      modPct = Math.round((z3 / totalSec) * 100);
+      fortePct = Math.max(0, 100 - levePct - modPct);
+      hasHrData = true;
+    }
+  }
 
   let badge = 'na_paz';
   let badgeLabel = 'Na Paz';
-  if (hrSamples > 0) {
-    if (fortePct >= 42 || (avgHrAct / maxHr >= 0.84 && movingMin >= 35)) {
+  if (hasHrData) {
+    if (fortePct >= 35) {
       badge = 'no_talo';
       badgeLabel = 'No Talo';
-    } else if (fortePct >= 22 || (levePct < 45 && movingMin >= 30)) {
+    } else if (fortePct >= 20 || (levePct < 55 && movingMin >= 25)) {
       badge = 'empolgou';
       badgeLabel = 'Empolgou';
     }
@@ -376,6 +392,9 @@ function analyzeRide(act, rawStreams, weatherByHour, maxHrRef) {
       .map(p => [+p.lat.toFixed(4), +p.lng.toFixed(4)]);
   }
 
+  // Filme do Pedal em 3 Atos (Começo · Meio · Final) — leitura humana direta
+  const acts = buildThreeActs(quarters, avgHrAct, z2Top);
+
   // Crônica automática de 3 linhas (direta, humana, sem clichê)
   const parts = [];
   if (matchedSegments.length) {
@@ -390,15 +409,13 @@ function analyzeRide(act, rawStreams, weatherByHour, maxHrRef) {
   }
 
   if (badge === 'no_talo') {
-    parts.push(`Esforço bem alto (${fortePct}% no forte). Dê folga ou faça o próximo giro bem solto para o corpo absorver.`);
+    parts.push(`Esforço alto (${fortePct}% em Z4+). Dê descanso ou faça o próximo giro bem solto em Z2 para o corpo absorver.`);
   } else if (badge === 'empolgou') {
     parts.push(cardiacDrift != null && cardiacDrift >= 8
-      ? `Ritmo empolgado com deriva cardíaca de +${cardiacDrift}% na 2ª metade — segurar um pouco mais no início deixa o final bem mais leve.`
-      : `Pedal animado com parte relevante no esforço moderado/forte; no próximo vale um giro mais leve de base.`);
+      ? `Ritmo animado com queda de fôlego (+${cardiacDrift}% deriva) na 2ª metade — segurar um pouco mais no início deixa o final mais leve.`
+      : `Pedal animado com parte relevante acima da Zona 2; no próximo vale um giro solto de base.`);
   } else {
-    parts.push(cardiacDrift != null && cardiacDrift <= 5
-      ? `Fôlego sobrando até o fim (deriva de apenas ${cardiacDrift}%) — construção de base perfeita.`
-      : `Ritmo controlado na zona leve (${levePct}% base): é exatamente isso que faz evoluir sem desgaste.`);
+    parts.push(`Ótima disciplina na base (${levePct}% em Z1–Z2): exatamente esse tipo de pedal constrói fôlego sem desgaste.`);
   }
 
   return {
@@ -411,11 +428,15 @@ function analyzeRide(act, rawStreams, weatherByHour, maxHrRef) {
     km,
     movingMin,
     elevGain,
+    calories: Math.round(act.calories || 0),
+    deviceTemp: act.average_temp != null ? Math.round(act.average_temp) : null,
+    hrLoad: Math.round(act.hr_load || act.icu_training_load || 0),
     avgSpeed: avgSpeedRaw,
     adjSpeed: adjSpeedOverall,
     windDelta,
     avgHr: avgHrAct,
     maxHr: maxHrAct,
+    z2Ceiling: z2Top,
     weather: {
       wind: startWx.v,
       maxWind: maxWindFaced,
@@ -424,15 +445,67 @@ function analyzeRide(act, rawStreams, weatherByHour, maxHrRef) {
       sens: startWx.sens,
       headwindPct
     },
-    effort: { levePct, modPct, fortePct, badge, badgeLabel },
+    effort: { levePct, modPct, fortePct, badge, badgeLabel, z2Ceiling: z2Top },
     cardiacDrift,
     motorEff,
     quarters,
+    acts,
     segments: matchedSegments,
     mapCoords,
     chronicle: parts.join(' '),
     hasStreams: samples.length > 0
   };
+}
+
+function buildThreeActs(quarters, avgHr, z2Top) {
+  if (!quarters || quarters.length !== 4) return null;
+  const [q1, q2, q3, q4] = quarters;
+  const midSpd = Math.round(((q2.speed + q3.speed) / 2) * 10) / 10;
+  const midHr = (q2.hr && q3.hr) ? Math.round((q2.hr + q3.hr) / 2) : (q2.hr || q3.hr || avgHr || 0);
+  const z2Ref = z2Top || 158;
+
+  // Ato 1: Começo
+  let start = '';
+  if (q1.hr > 0 && q1.hr <= z2Ref - 8) {
+    start = `Saiu tranquilo em aquecimento (${q1.hr} bpm · ${q1.speed} km/h).`;
+  } else if (q1.hr > z2Ref) {
+    start = `Largou já em ritmo forte (${q1.hr} bpm · ${q1.speed} km/h).`;
+  } else {
+    start = `Começou bem encaixado na base (${q1.hr ? q1.hr + ' bpm · ' : ''}${q1.speed} km/h).`;
+  }
+
+  // Ato 2: Meio
+  let middle = '';
+  const midContra = q2.windTag === 'contra' || q3.windTag === 'contra';
+  const midFavor = q2.windTag === 'a favor' || q3.windTag === 'a favor';
+  if (midSpd >= q1.speed + 2.5 && midFavor) {
+    middle = `Aproveitou o vento a favor e embalou para ~${midSpd} km/h${midHr ? ` (${midHr} bpm)` : ''}.`;
+  } else if (midSpd >= q1.speed + 2.5) {
+    middle = `Ganhou embalo no trecho central (~${midSpd} km/h${midHr ? ` · ${midHr} bpm` : ''}).`;
+  } else if (midContra) {
+    middle = `Enfrentou vento contra no miolo e manteve ~${midSpd} km/h${midHr ? ` (${midHr} bpm)` : ''}.`;
+  } else {
+    middle = `Manteve ritmo bem constante no miolo (~${midSpd} km/h${midHr ? ` · ${midHr} bpm` : ''}).`;
+  }
+
+  // Ato 3: Final
+  let finish = '';
+  const hrDiff = (q4.hr && midHr) ? (q4.hr - midHr) : 0;
+  if (hrDiff >= 10) {
+    finish = q4.windTag === 'contra'
+      ? `Vento virou contra na volta e o coração subiu para ${q4.hr} bpm — foi aqui que o pedal pesou.`
+      : `Acelerou ou cansou na reta final, com coração subindo para ${q4.hr} bpm (${q4.speed} km/h).`;
+  } else if (hrDiff <= -4 && q4.hr > 0) {
+    finish = q4.windTag === 'contra'
+      ? `Mesmo com vento contra no retorno, dosou bem e o coração caiu para ${q4.hr} bpm — terminou sobrando.`
+      : `Dosou muito bem até o fim, fechando com coração calmo em ${q4.hr} bpm (${q4.speed} km/h).`;
+  } else {
+    finish = q4.windTag === 'contra'
+      ? `Segurou o vento contra na volta e fechou estável (${q4.speed} km/h${q4.hr ? ` · ${q4.hr} bpm` : ''}).`
+      : `Manteve o fôlego estável até o final (${q4.speed} km/h${q4.hr ? ` · ${q4.hr} bpm` : ''}).`;
+  }
+
+  return { start, middle, finish };
 }
 
 // ============================================================================
@@ -449,10 +522,20 @@ function summarizeLightRide(act, maxHrRef) {
   const maxHr = Math.max(maxHrRef || 185, Math.round(act.max_heartrate || 0), 165);
 
   let badge = 'na_paz';
-  if (avgHr > 60) {
+  if (Array.isArray(act.icu_hr_zone_times) && act.icu_hr_zone_times.length >= 4) {
+    const zt = act.icu_hr_zone_times.map(v => Number(v) || 0);
+    const totalSec = zt.reduce((a, b) => a + b, 0);
+    if (totalSec >= 60) {
+      const levePct = Math.round(((zt[0] + zt[1]) / totalSec) * 100);
+      const modPct = Math.round((zt[2] / totalSec) * 100);
+      const fortePct = Math.max(0, 100 - levePct - modPct);
+      if (fortePct >= 35) badge = 'no_talo';
+      else if (fortePct >= 20 || (levePct < 55 && movingMin >= 25)) badge = 'empolgou';
+    }
+  } else if (avgHr > 60) {
     const ratio = avgHr / maxHr;
-    if (ratio >= 0.84) badge = 'no_talo';
-    else if (ratio >= 0.77) badge = 'empolgou';
+    if (ratio >= 0.87) badge = 'no_talo';
+    else if (ratio >= 0.81) badge = 'empolgou';
   }
 
   return {
@@ -473,7 +556,7 @@ function summarizeLightRide(act, maxHrRef) {
 // Busca e analisa um pedal individual com cache de borda Cloudflare (30 dias)
 async function getAnalyzedRideCached(act, env, maxHrRef, requestUrl) {
   const cache = caches.default;
-  const cacheKey = new Request(`${new URL(requestUrl).origin}/__cache/ride_v2_${act.id}`);
+  const cacheKey = new Request(`${new URL(requestUrl).origin}/__cache/ride_v3_${act.id}`);
   const hit = await cache.match(cacheKey);
   if (hit) {
     return hit.json();
@@ -567,9 +650,9 @@ export default {
         return jsonResponse({ ok: true, ride: analyzed });
       }
 
-      // 3. /sync — Pacote completo pro Floripa Velo (últimos 90 dias + Raio-X dos últimos 10 pedais)
+      // 3. /sync — Pacote completo pro Floripa Velo (histórico anual leve + Raio-X dos últimos 10 pedais)
       if (path === '/sync') {
-        const days = Math.min(180, Math.max(14, parseInt(url.searchParams.get('days') || '90', 10)));
+        const days = Math.min(365, Math.max(14, parseInt(url.searchParams.get('days') || '365', 10)));
         const oldest = isoDateOffset(days);
         const newest = isoDateOffset(-1);
 
@@ -744,7 +827,7 @@ function buildAggregates(analyzedRides, lightHistory, athlete, maxHrRef) {
     }
   }
 
-  // 7. Marcos Naturais Automáticos
+  // 7. Marcos Naturais Automáticos + Totais do Mês e do Ano (Diário)
   const allForMax = lightHistory.length ? lightHistory : analyzedRides;
   const maxKmRide = allForMax.reduce((m, r) => (!m || r.km > m.km ? r : m), null);
   const maxMinRide = allForMax.reduce((m, r) => (!m || r.movingMin > m.movingMin ? r : m), null);
@@ -753,6 +836,59 @@ function buildAggregates(analyzedRides, lightHistory, athlete, maxHrRef) {
     .filter(r => r.cardiacDrift != null)
     .reduce((m, r) => (!m || r.cardiacDrift < m.cardiacDrift ? r : m), null);
 
+  const todayIso = isoDateOffset(0);
+  const curYm = todayIso.slice(0, 7);
+  const curYear = todayIso.slice(0, 4);
+  const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  const monthFullNames = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const curMonthIdx = Math.max(0, Math.min(11, parseInt(todayIso.slice(5, 7), 10) - 1));
+
+  let monthKm = 0, monthRides = 0, monthMin = 0;
+  let yearKm = 0, yearRides = 0, yearMin = 0, yearNaPaz = 0;
+  const byMonthMap = {};
+  for (const r of allForMax) {
+    const ym = (r.date || '').slice(0, 7);
+    const yr = (r.date || '').slice(0, 4);
+    if (ym === curYm) {
+      monthKm += r.km || 0;
+      monthRides++;
+      monthMin += r.movingMin || 0;
+    }
+    if (yr === curYear) {
+      yearKm += r.km || 0;
+      yearRides++;
+      yearMin += r.movingMin || 0;
+      const b = r.badge || (r.effort && r.effort.badge);
+      if (b === 'na_paz') yearNaPaz++;
+    }
+    if (ym) {
+      if (!byMonthMap[ym]) {
+        const mi = Math.max(0, Math.min(11, parseInt(ym.slice(5, 7), 10) - 1));
+        byMonthMap[ym] = { ym, label: monthNames[mi], km: 0, rides: 0, min: 0 };
+      }
+      byMonthMap[ym].km += r.km || 0;
+      byMonthMap[ym].rides++;
+      byMonthMap[ym].min += r.movingMin || 0;
+    }
+  }
+  const byMonth = Object.values(byMonthMap)
+    .sort((a, b) => a.ym.localeCompare(b.ym))
+    .slice(-6)
+    .map(m => ({ ...m, km: Math.round(m.km * 10) / 10 }));
+
+  const periodStats = {
+    monthLabel: monthFullNames[curMonthIdx],
+    monthKm: Math.round(monthKm * 10) / 10,
+    monthRides,
+    monthMin,
+    year: curYear,
+    yearKm: Math.round(yearKm * 10) / 10,
+    yearRides,
+    yearMin,
+    yearNaPazPct: yearRides ? Math.round((yearNaPaz / yearRides) * 100) : 0,
+    byMonth
+  };
+
   return {
     athlete: {
       name: (athlete && athlete.name) || 'Ciclista',
@@ -760,6 +896,7 @@ function buildAggregates(analyzedRides, lightHistory, athlete, maxHrRef) {
     },
     rides: analyzedRides,
     totalRides90d: lightHistory.length,
+    periodStats,
     consistency: {
       days42,
       activeDays,

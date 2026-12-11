@@ -120,8 +120,8 @@ window.FloripaVelo.App = {
         pulling = false;
         return;
       }
-      // Não intercepta arrasto no gráfico 24h nem dentro do mapa interativo Leaflet
-      if (e.target && e.target.closest && (e.target.closest('.chart') || e.target.closest('.leaflet-container'))) {
+      // Não intercepta arrasto no gráfico 24h, slider de tempo nem dentro do mapa interativo Leaflet
+      if (e.target && e.target.closest && (e.target.closest('.chart') || e.target.closest('.leaflet-container') || e.target.closest('.turn-slider'))) {
         pulling = false;
         return;
       }

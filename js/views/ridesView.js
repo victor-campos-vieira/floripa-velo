@@ -38,6 +38,24 @@ window.FloripaVelo.Views.Rides = {
     this.renderContent();
   },
 
+  setRideFeel(rideId, feel) {
+    const cur = window.FloripaVelo.State.getRideNote(rideId);
+    const nextFeel = cur.feel === feel ? '' : feel;
+    window.FloripaVelo.State.setRideNote(rideId, { feel: nextFeel });
+    this.renderContent();
+  },
+
+  saveRideNoteInput(rideId, value) {
+    window.FloripaVelo.State.setRideNote(rideId, { note: String(value || '').trim() });
+    const savedEl = window.FloripaVelo.Utils.$('#diary-saved-tag');
+    if (savedEl) {
+      savedEl.textContent = 'Salvo no diário';
+      setTimeout(() => {
+        if (savedEl) savedEl.textContent = '';
+      }, 1800);
+    }
+  },
+
   setMapScope(scope) {
     if (this.mapScope === scope) return;
     this.mapScope = scope;
@@ -401,14 +419,16 @@ window.FloripaVelo.Views.Rides = {
         ? `Vento de ${ride.weather.maxWind} km/h (${ride.weather.dirShort}) ajudou na média · sem vento equivale a <b>${ride.adjSpeed} km/h</b>.`
         : `Vento leve (${ride.weather.wind} km/h) · média de <b>${ride.avgSpeed} km/h</b> reflete fielmente seu ritmo.`;
 
+    const z2Cap = ride.effort.z2Ceiling || ride.z2Ceiling || null;
+    const z2Text = z2Cap ? `Z1–Z2 até ${z2Cap} bpm` : 'Z1–Z2';
     const aboveEasyPct = Math.min(100, (ride.effort.modPct || 0) + (ride.effort.fortePct || 0));
     const heartTranslation = badgeClass === 'na_paz'
-      ? `<b>${ride.effort.levePct}% em ritmo leve</b> (${ride.avgHr ? ride.avgHr + ' bpm médios' : 'base aeróbica'}) · esforço ideal para construir fôlego sem esgotar.`
+      ? `<b>${ride.effort.levePct}% na base (${z2Text})</b>${ride.avgHr ? ` · média ${ride.avgHr} bpm` : ''} · excelente disciplina para ganhar fôlego sem desgaste.`
       : badgeClass === 'empolgou'
         ? (ride.effort.fortePct >= 15
-            ? `<b>${ride.effort.fortePct}% no forte</b> (${ride.avgHr ? ride.avgHr + ' bpm' : ''}) · ritmo acima da base leve; no próximo pedal vale soltar a marcha.`
-            : `<b>${aboveEasyPct}% acima da zona leve</b> (${ride.effort.modPct}% moderado${ride.avgHr ? ` · ${ride.avgHr} bpm` : ''}) · ritmo animado; no próximo vale segurar um pouco mais na base.`)
-        : `<b>${ride.effort.fortePct}% no limite</b> (${ride.avgHr ? ride.avgHr + ' bpm' : ''}) · esforço pesado; dê folga ou faça um giro bem solto.`;
+            ? `<b>${ride.effort.fortePct}% no forte (Z4+)</b>${ride.avgHr ? ` · média ${ride.avgHr} bpm` : ''} · ritmo acima da base; no próximo pedal vale soltar a marcha.`
+            : `<b>${aboveEasyPct}% acima da base (${z2Text})</b>${ride.avgHr ? ` · ${ride.avgHr} bpm` : ''} · ritmo animado; no próximo vale segurar um pouco mais leve.`)
+        : `<b>${ride.effort.fortePct}% no forte (Z4+)</b>${ride.avgHr ? ` · média ${ride.avgHr} bpm` : ''} · esforço pesado; dê folga ou faça o próximo giro bem solto em Z2.`;
 
     const driftTxt = ride.cardiacDrift != null
       ? (ride.cardiacDrift > 0 ? `+${ride.cardiacDrift}%` : `${ride.cardiacDrift}%`)
@@ -423,7 +443,10 @@ window.FloripaVelo.Views.Rides = {
             ? `<b>Cansaço moderado no final (${driftTxt} deriva)</b> · normal em pedais mais longos; mantenha água e ritmo calmo no início.`
             : `<b>Cansaço cobrou na 2ª metade (${driftTxt} deriva)</b> · sinal de saída forte demais ou pouca água/carbo após a 1ª hora.`;
 
-    // 1. HERO TRADUZIDO + SELETOR DE PEDAIS + DETALHES TÉCNICOS OPCIONAIS
+    const diary = window.FloripaVelo.State.getRideNote(ride.id);
+    const ps = data.periodStats || null;
+
+    // 1. HERO TRADUZIDO + FILME EM 3 ATOS + DIÁRIO DE 1 TOQUE + DETALHES TÉCNICOS OPCIONAIS
     if (heroSlot) {
       heroSlot.innerHTML = `
         ${rides.length > 1 ? `
@@ -441,7 +464,7 @@ window.FloripaVelo.Views.Rides = {
         <div class="hero" style="margin-top:10px">
           <div class="ride-hero-top">
             <div>
-              <div class="lbl">${formatDateShort(ride.date)} · ${String(ride.startHour).padStart(2, '0')}h</div>
+              <div class="lbl">${formatDateShort(ride.date)} · ${String(ride.startHour).padStart(2, '0')}h${ride.deviceTemp != null ? ` · ${ride.deviceTemp}° no Garmin` : ''}</div>
               <div class="ride-title">${esc(ride.name)}</div>
             </div>
             <span class="effort-badge ${badgeClass}">${esc(ride.effort.badgeLabel)}</span>
@@ -450,12 +473,12 @@ window.FloripaVelo.Views.Rides = {
           <div class="ride-summary-line">
             <span class="ride-big-km">${ride.km} <span>km</span></span>
             <div class="ride-quick-meta">
-              <div><b>${formatMinutes(ride.movingMin)}</b> pedalando</div>
+              <div><b>${formatMinutes(ride.movingMin)}</b> pedalando${ride.calories ? ` · <b>${ride.calories}</b> kcal` : ''}</div>
               <div><b>${ride.avgSpeed} km/h</b> média${ride.avgHr ? ` · <b>${ride.avgHr}</b> bpm` : ''}</div>
             </div>
           </div>
 
-          <!-- 3 Traduções Diretas (sem sopa de números) -->
+          <!-- 3 Traduções Diretas -->
           <div class="ride-takeaways">
             <div class="rt-row">
               <span class="rt-tag">Vento</span>
@@ -471,27 +494,60 @@ window.FloripaVelo.Views.Rides = {
             </div>
           </div>
 
-          <!-- Detalhes Técnicos Opcionais (Pacing Q1–Q4 + Barra de Esforço + Motor) -->
+          <!-- Filme do Pedal em 3 Atos (Começo · Meio · Final) -->
+          ${ride.acts ? `
+            <div class="ride-acts">
+              <div class="lbl" style="color:#A8A8A0;margin-bottom:6px">Filme do Pedal · 3 Atos</div>
+              <div class="act-row"><span>Começo</span><div>${esc(ride.acts.start)}</div></div>
+              <div class="act-row"><span>Meio</span><div>${esc(ride.acts.middle)}</div></div>
+              <div class="act-row"><span>Final</span><div>${esc(ride.acts.finish)}</div></div>
+            </div>
+          ` : ''}
+
+          <!-- Diário de 1 Toque (Sensação real + 1 nota curta) -->
+          <div class="diary-box">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="lbl" style="color:#A8A8A0;margin:0">Diário · Como você se sentiu?</div>
+              <span id="diary-saved-tag" class="diary-saved-tag"></span>
+            </div>
+            <div class="feel-row">
+              <button type="button" class="feel-btn ${diary.feel === 'facil' ? 'on' : ''}"
+                      onclick="window.FloripaVelo.Views.Rides.setRideFeel('${esc(ride.id)}','facil')">Fácil</button>
+              <button type="button" class="feel-btn ${diary.feel === 'medida' ? 'on' : ''}"
+                      onclick="window.FloripaVelo.Views.Rides.setRideFeel('${esc(ride.id)}','medida')">Na medida</button>
+              <button type="button" class="feel-btn warn ${diary.feel === 'pesou' ? 'on' : ''}"
+                      onclick="window.FloripaVelo.Views.Rides.setRideFeel('${esc(ride.id)}','pesou')">Pesou</button>
+            </div>
+            <input type="text" class="diary-input" value="${esc(diary.note || '')}"
+                   placeholder="Nota rápida (ex: fui com meu pai, faltou água no km 30…)"
+                   onchange="window.FloripaVelo.Views.Rides.saveRideNoteInput('${esc(ride.id)}', this.value)"
+                   onkeydown="if(event.key==='Enter'){this.blur()}">
+          </div>
+
+          <!-- Detalhes Técnicos Opcionais (Pacing Q1–Q4 + Zonas Reais Garmin + Motor) -->
           <button type="button" class="tech-toggle-btn" onclick="window.FloripaVelo.Views.Rides.toggleTechDetails()">
-            ${this.showTechDetails ? 'Ocultar pacing & detalhes ▲' : 'Ver pacing (Q1–Q4) & zonas ▼'}
+            ${this.showTechDetails ? 'Ocultar pacing & zonas ▲' : 'Ver pacing (Q1–Q4) & zonas ▼'}
           </button>
 
           ${this.showTechDetails ? `
             <div class="tech-details-panel">
-              <div class="lbl" style="margin-top:4px">Distribuição de Esforço</div>
+              <div class="lbl" style="margin-top:4px">Zonas Reais do Garmin (${z2Text})</div>
               <div class="effort-bar">
                 ${ride.effort.levePct > 0 ? `<div class="eb-leve" style="width:${ride.effort.levePct}%">${ride.effort.levePct >= 14 ? ride.effort.levePct + '%' : ''}</div>` : ''}
                 ${ride.effort.modPct > 0 ? `<div class="eb-mod" style="width:${ride.effort.modPct}%">${ride.effort.modPct >= 14 ? ride.effort.modPct + '%' : ''}</div>` : ''}
                 ${ride.effort.fortePct > 0 ? `<div class="eb-forte" style="width:${ride.effort.fortePct}%">${ride.effort.fortePct >= 14 ? ride.effort.fortePct + '%' : ''}</div>` : ''}
               </div>
               <div class="effort-legend">
-                <span><i class="lg-sq bom"></i> Leve ${ride.effort.levePct}%</span>
-                <span><i class="lg-sq mod"></i> Moderado ${ride.effort.modPct}%</span>
-                <span><i class="lg-sq ok"></i> Forte ${ride.effort.fortePct}%</span>
+                <span><i class="lg-sq bom"></i> Z1–Z2 Base ${ride.effort.levePct}%</span>
+                <span><i class="lg-sq mod"></i> Z3 Ritmo ${ride.effort.modPct}%</span>
+                <span><i class="lg-sq ok"></i> Z4+ Forte ${ride.effort.fortePct}%</span>
               </div>
 
               ${ride.quarters && ride.quarters.length === 4 ? `
-                <div class="lbl" style="margin-top:12px">Ritmo por Quarto do Pedal</div>
+                <div class="lbl" style="margin-top:12px">Ritmo por Quarto (Q1 Início → Q4 Final)</div>
+                <div class="sub" style="color:#8D8D85;font-size:11px;margin-bottom:6px">
+                  Etiqueta inferior indica a direção do vento naquele trecho (contra, a favor ou neutro).
+                </div>
                 <div class="quarter-grid">
                   ${ride.quarters.map(q => `
                     <div class="q-cell">
@@ -506,12 +562,30 @@ window.FloripaVelo.Views.Rides = {
 
               ${ride.motorEff != null ? `
                 <div class="sub" style="color:#A8A8A0;font-family:var(--mono);font-size:11px;margin-top:10px">
-                  Índice de eficiência do motor neste pedal: <b style="color:var(--volt)">${ride.motorEff}</b> (km/h reais por 100 bpm)
+                  Índice de eficiência do motor: <b style="color:var(--volt)">${ride.motorEff}</b> (km/h reais por 100 bpm)
                 </div>
               ` : ''}
             </div>
           ` : ''}
         </div>
+
+        ${ps ? `
+          <div class="card" style="margin-top:12px">
+            <div class="lbl">Seu Diário em Números</div>
+            <div class="period-grid">
+              <div class="period-box">
+                <div class="period-lbl">${esc(ps.monthLabel)}</div>
+                <div class="period-val">${ps.monthKm} <span>km</span></div>
+                <div class="period-sub">${ps.monthRides} pedal(is) · ${formatMinutes(ps.monthMin)}</div>
+              </div>
+              <div class="period-box dark">
+                <div class="period-lbl">Ano ${esc(ps.year)}</div>
+                <div class="period-val">${ps.yearKm} <span>km</span></div>
+                <div class="period-sub">${ps.yearRides} pedal(is) · ${ps.yearNaPazPct}% na paz</div>
+              </div>
+            </div>
+          </div>
+        ` : ''}
       `;
     }
 

@@ -2354,6 +2354,254 @@ input.sm {
   border-top: 1px solid #2A2A2A;
 }
 
+/* ==========================================================================
+   SELETOR DE TEMPO 10 EM 10 MIN (MEIA-VOLTA)
+   ========================================================================== */
+.turn-time-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.turn-time-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.turn-step-btn {
+  background: var(--bg);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  padding: 6px 10px;
+  font: 700 12px var(--mono);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.turn-step-btn:active {
+  background: var(--ink);
+  color: var(--volt);
+}
+
+.turn-time-val {
+  font: 900 ultra-condensed 30px var(--fam);
+  line-height: 1;
+  text-transform: uppercase;
+  min-width: 78px;
+  text-align: center;
+  color: var(--ink);
+}
+
+.turn-sunset-btn {
+  background: transparent;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  padding: 7px 10px;
+  font: 700 10px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.turn-sunset-btn.on {
+  background: var(--ink);
+  color: var(--volt);
+}
+
+.turn-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: #D6D1C6;
+  border: 1px solid var(--ink);
+  outline: none;
+  margin: 12px 0 4px;
+  padding: 0;
+}
+
+.turn-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--ink);
+  border: 2px solid var(--volt);
+  cursor: pointer;
+}
+
+.turn-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--ink);
+  border: 2px solid var(--volt);
+  cursor: pointer;
+}
+
+.turn-slider-marks {
+  display: flex;
+  justify-content: space-between;
+  font: 700 9.5px var(--mono);
+  color: var(--mut);
+}
+
+/* ==========================================================================
+   FILME EM 3 ATOS + DIÁRIO DE 1 TOQUE + RESUMO MÊS/ANO (PEDAIS)
+   ========================================================================== */
+.ride-acts {
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: #151515;
+  border: 1px solid #2A2A2A;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.act-row {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #DCDAD2;
+}
+
+.act-row span {
+  font: 700 9.5px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--volt);
+}
+
+.diary-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #2A2A2A;
+}
+
+.diary-saved-tag {
+  font: 700 9.5px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--volt);
+}
+
+.feel-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.feel-btn {
+  background: #181818;
+  color: #C8C6BE;
+  border: 1.5px solid #3A3A3A;
+  border-radius: 4px;
+  padding: 8px 6px;
+  font: 700 10.5px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.feel-btn.on {
+  background: var(--volt);
+  color: var(--ink);
+  border-color: var(--volt);
+}
+
+.feel-btn.warn.on {
+  background: var(--ac);
+  color: #FFF;
+  border-color: var(--ac);
+}
+
+.diary-input {
+  width: 100%;
+  margin-top: 8px;
+  background: #151515;
+  color: #FFF;
+  border: 1.5px solid #353535;
+  border-radius: 4px;
+  padding: 9px 10px;
+  font-size: 16px;
+  font-family: var(--fam);
+}
+
+.diary-input::placeholder {
+  color: #77766E;
+  font-size: 13px;
+}
+
+.period-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.period-box {
+  background: var(--bg);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  padding: 10px;
+}
+
+.period-box.dark {
+  background: var(--ink);
+  color: #FFF;
+}
+
+.period-lbl {
+  font: 700 9.5px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--mut);
+}
+
+.period-box.dark .period-lbl {
+  color: #A8A8A0;
+}
+
+.period-val {
+  font: 900 ultra-condensed 34px var(--fam);
+  line-height: 0.95;
+  margin-top: 4px;
+  color: var(--ink);
+}
+
+.period-box.dark .period-val {
+  color: var(--volt);
+}
+
+.period-val span {
+  font-size: 16px;
+}
+
+.period-sub {
+  font: 500 11px var(--mono);
+  color: var(--mut);
+  margin-top: 4px;
+}
+
+.period-box.dark .period-sub {
+  color: #C8C6BE;
+}
+
 
 
 

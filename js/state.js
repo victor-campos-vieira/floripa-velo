@@ -14,7 +14,9 @@ window.FloripaVelo.State = (() => {
     SCHEDULE: 'fv2_agenda',
     WEATHER: 'fv3_wx',
     GARMIN_CFG: 'fv_garmin_cfg',
-    GARMIN_DATA: 'fv_garmin_data'
+    GARMIN_DATA: 'fv_garmin_data',
+    RIDE_NOTES: 'fv_ride_notes',
+    TURN_MINS: 'fv_turn_mins'
   };
 
   const loadItem = (key, fallback) => {
@@ -45,6 +47,8 @@ window.FloripaVelo.State = (() => {
     garminConfig.workerUrl = defaultWorkerUrl;
   }
   const garminData = loadItem(STORAGE_KEYS.GARMIN_DATA, null);
+  const rideNotes = loadItem(STORAGE_KEYS.RIDE_NOTES, {});
+  const savedTurnMins = loadItem(STORAGE_KEYS.TURN_MINS, 60);
 
   // Filtra itens agendados no passado
   const today = window.FloripaVelo.Utils.todayDateString();
@@ -110,6 +114,29 @@ window.FloripaVelo.State = (() => {
     weatherCache,
     garminConfig,
     garminData,
+    rideNotes,
+    savedTurnMins,
+
+    getRideNote(rideId) {
+      if (!rideId) return { feel: '', note: '' };
+      return (this.rideNotes && this.rideNotes[rideId]) || { feel: '', note: '' };
+    },
+
+    setRideNote(rideId, patch) {
+      if (!rideId) return;
+      if (!this.rideNotes) this.rideNotes = {};
+      this.rideNotes[rideId] = {
+        ...this.getRideNote(rideId),
+        ...patch,
+        updatedAt: new Date().toISOString()
+      };
+      saveItem(STORAGE_KEYS.RIDE_NOTES, this.rideNotes);
+    },
+
+    saveTurnMins(val) {
+      this.savedTurnMins = val;
+      saveItem(STORAGE_KEYS.TURN_MINS, val);
+    },
 
     ensureDefaultDestinations() {
       if (!this.destinations || this.destinations.length === 0) {
