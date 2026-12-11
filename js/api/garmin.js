@@ -11,14 +11,65 @@ window.FloripaVelo.Garmin = {
   isSyncing: false,
   lastError: '',
 
+  getWorkerUrl() {
+    const cfg = window.FloripaVelo.State.garminConfig;
+    const def = window.FloripaVelo.Config.DEFAULT_GARMIN_WORKER_URL || '';
+    return this.cleanUrl((cfg && cfg.workerUrl) || def);
+  },
+
   isConfigured() {
     const cfg = window.FloripaVelo.State.garminConfig;
-    return !!(cfg && cfg.workerUrl && cfg.workerUrl.trim().startsWith('http'));
+    const url = this.getWorkerUrl();
+    return !!(url && url.startsWith('http') && cfg && cfg.pin && String(cfg.pin).trim().length > 0);
   },
 
   isPreview() {
     const cfg = window.FloripaVelo.State.garminConfig;
     return !!(cfg && cfg.previewMode && !this.isConfigured());
+  },
+
+  // Permite desbloquear em 1 toque via link privado (#pin=XXXXXX), limpando da barra de endereço
+  tryUnlockFromUrl() {
+    try {
+      const hash = window.location.hash || '';
+      const search = window.location.search || '';
+      const match = hash.match(/(?:^#|&)pin=([^&]+)/i) || search.match(/(?:^\?|&)pin=([^&]+)/i);
+      if (!match || !match[1]) return false;
+
+      const pin = decodeURIComponent(match[1]).trim();
+      if (!pin) return false;
+
+      window.FloripaVelo.State.garminConfig = {
+        workerUrl: this.getWorkerUrl(),
+        pin,
+        previewMode: false
+      };
+      window.FloripaVelo.State.save();
+
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  async unlockWithPin(pin) {
+    const cleanPin = String(pin || '').trim();
+    const url = this.getWorkerUrl();
+    if (!cleanPin) {
+      throw new Error('Digite seu PIN pessoal.');
+    }
+    const ping = await this.testConnection(url, cleanPin);
+    window.FloripaVelo.State.garminConfig = {
+      workerUrl: url,
+      pin: cleanPin,
+      previewMode: false
+    };
+    window.FloripaVelo.State.save();
+    const synced = await this.sync(true);
+    return { ping, synced };
   },
 
   getActiveData() {
@@ -64,7 +115,7 @@ window.FloripaVelo.Garmin = {
     this.isSyncing = true;
     this.lastError = '';
     try {
-      const base = this.cleanUrl(cfg.workerUrl);
+      const base = this.getWorkerUrl();
       const res = await fetch(`${base}/sync?days=90`, {
         headers: cfg.pin ? { 'X-App-Pin': String(cfg.pin).trim() } : {}
       });

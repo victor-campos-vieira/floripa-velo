@@ -167,29 +167,18 @@ window.FloripaVelo.Views.Settings = {
   },
 
   async saveAndSyncGarmin() {
-    const urlInput = window.FloripaVelo.Utils.$('#sGarminUrl');
     const pinInput = window.FloripaVelo.Utils.$('#sGarminPin');
     const msgEl = window.FloripaVelo.Utils.$('#sGarminMsg');
-    const url = urlInput ? urlInput.value.trim() : '';
     const pin = pinInput ? pinInput.value.trim() : '';
 
-    if (!url) {
-      if (msgEl) msgEl.textContent = 'Cole a URL do seu Cloudflare Worker.';
+    if (!pin) {
+      if (msgEl) msgEl.textContent = 'Digite seu PIN pessoal.';
       return;
     }
 
     try {
-      if (msgEl) msgEl.textContent = 'Testando conexão com seu Worker e Intervals.icu…';
-      const ping = await window.FloripaVelo.Garmin.testConnection(url, pin);
-      window.FloripaVelo.State.garminConfig = {
-        workerUrl: url.replace(/\/+$/, ''),
-        pin,
-        previewMode: false
-      };
-      window.FloripaVelo.State.save();
-
-      if (msgEl) msgEl.textContent = `Conectado (${ping.athlete?.name || 'ok'})! Baixando pedais…`;
-      const synced = await window.FloripaVelo.Garmin.sync(true);
+      if (msgEl) msgEl.textContent = 'Conectando seu Garmin e baixando pedais…';
+      const { synced } = await window.FloripaVelo.Garmin.unlockWithPin(pin);
       window.FloripaVelo.App.renderAll();
       this.render();
       const updated = window.FloripaVelo.Utils.$('#sGarminMsg');
@@ -202,8 +191,26 @@ window.FloripaVelo.Views.Settings = {
     }
   },
 
+  async syncGarminNow() {
+    const msgEl = window.FloripaVelo.Utils.$('#sGarminMsg');
+    try {
+      if (msgEl) msgEl.textContent = 'Sincronizando pedais do Garmin…';
+      const synced = await window.FloripaVelo.Garmin.sync(true);
+      window.FloripaVelo.App.renderAll();
+      this.render();
+      const updated = window.FloripaVelo.Utils.$('#sGarminMsg');
+      if (updated) {
+        const count = synced && synced.rides ? synced.rides.length : 0;
+        updated.textContent = `Atualizado! ${count} pedal(is) analisados.`;
+      }
+    } catch (e) {
+      if (msgEl) msgEl.textContent = `Erro: ${e.message}`;
+    }
+  },
+
   disconnectGarmin() {
-    window.FloripaVelo.State.garminConfig = { workerUrl: '', pin: '', previewMode: false };
+    const defUrl = window.FloripaVelo.Config.DEFAULT_GARMIN_WORKER_URL || '';
+    window.FloripaVelo.State.garminConfig = { workerUrl: defUrl, pin: '', previewMode: false };
     window.FloripaVelo.State.saveGarminData(null);
     window.FloripaVelo.State.save();
     window.FloripaVelo.App.renderAll();
@@ -232,31 +239,38 @@ window.FloripaVelo.Views.Settings = {
           </button>
         </div>
 
-        <!-- Conexão Garmin via Intervals.icu + Cloudflare Worker -->
+        <!-- Conexão Garmin (Servidor já pré-configurado) -->
         <div class="card" style="margin-top:12px;border-left:6px solid ${isGarminOn ? 'var(--volt)' : 'var(--ink)'}">
           <div class="f" style="margin:0;justify-content:space-between;align-items:center">
-            <div class="lbl" style="margin:0;color:var(--ink)">Conexão Garmin (Intervals.icu)</div>
-            <span class="tag ${isGarminOn ? '' : 'o'}" style="margin:0">${isGarminOn ? 'Conectado' : 'Opcional'}</span>
+            <div class="lbl" style="margin:0;color:var(--ink)">Garmin Connect</div>
+            <span class="tag ${isGarminOn ? '' : 'o'}" style="margin:0">${isGarminOn ? 'Conectado' : 'Bloqueado'}</span>
           </div>
-          <div class="sub" style="margin-top:4px">
-            Puxa automaticamente seus pedais do Garmin via Cloudflare Worker gratuito (guia em <code>worker/DEPLOY_PASSO_A_PASSO.md</code>).
-          </div>
-          <label class="lb" style="margin-top:10px">URL do Cloudflare Worker</label>
-          <input id="sGarminUrl" type="url" placeholder="https://floripa-velo-garmin.seu-user.workers.dev"
-                 value="${esc((garminConfig && garminConfig.workerUrl) || '')}" style="width:100%">
-          <label class="lb" style="margin-top:8px">PIN Pessoal (APP_PIN)</label>
-          <input id="sGarminPin" type="password" inputmode="numeric" placeholder="Seu PIN configurado no Worker"
-                 value="${esc((garminConfig && garminConfig.pin) || '')}" style="width:100%">
-          <div class="f" style="margin-top:10px">
-            <button type="button" class="btn p" onclick="window.FloripaVelo.Views.Settings.saveAndSyncGarmin()">
-              Testar e Sincronizar
-            </button>
-            ${isGarminOn ? `
-              <button type="button" class="btn" onclick="window.FloripaVelo.Views.Settings.disconnectGarmin()">
-                Desconectar
+          ${isGarminOn ? `
+            <div class="sub" style="margin-top:6px">
+              ${window.FloripaVelo.State.garminData && window.FloripaVelo.State.garminData.athlete
+                ? `<b>${esc(window.FloripaVelo.State.garminData.athlete.name)}</b> · ${window.FloripaVelo.State.garminData.totalRides90d || 0} pedais nos últimos 90 dias.`
+                : 'Sincronização automática ativa neste aparelho.'}
+            </div>
+            <div class="f" style="margin-top:10px">
+              <button type="button" class="btn p" onclick="window.FloripaVelo.Views.Settings.syncGarminNow()">
+                Sincronizar Agora
               </button>
-            ` : ''}
-          </div>
+              <button type="button" class="btn" onclick="window.FloripaVelo.Views.Settings.disconnectGarmin()">
+                Sair
+              </button>
+            </div>
+          ` : `
+            <div class="sub" style="margin-top:6px">
+              Seu servidor pessoal já está conectado. Digite seu PIN uma única vez para liberar seus pedais neste aparelho.
+            </div>
+            <div class="f" style="margin-top:10px">
+              <input id="sGarminPin" type="password" inputmode="numeric" placeholder="Seu PIN"
+                     style="flex:1" onkeydown="if(event.key==='Enter'){window.FloripaVelo.Views.Settings.saveAndSyncGarmin()}">
+              <button type="button" class="btn p" onclick="window.FloripaVelo.Views.Settings.saveAndSyncGarmin()">
+                Desbloquear
+              </button>
+            </div>
+          `}
           <div class="sub" id="sGarminMsg" style="margin-top:6px;font-weight:700;color:var(--ink)"></div>
         </div>
 

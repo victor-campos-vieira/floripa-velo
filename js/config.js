@@ -7,6 +7,9 @@
 window.FloripaVelo = window.FloripaVelo || {};
 
 window.FloripaVelo.Config = {
+  // Servidor pessoal do Garmin (Cloudflare Worker + Intervals.icu)
+  DEFAULT_GARMIN_WORKER_URL: 'https://floripa-velo-garmin.victor120702.workers.dev',
+
   // Configuração padrão do perfil
   DEFAULT_USER_CONFIG: {
     nome: 'Beira-Mar Norte',

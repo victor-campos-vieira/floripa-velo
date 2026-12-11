@@ -209,7 +209,7 @@ window.FloripaVelo.App = {
   },
 
   // Inicialização do aplicativo
-  async init() {
+  async init(forceGarmin = false) {
     window.FloripaVelo.Utils.$$('nav button').forEach(btn => {
       btn.onclick = () => this.switchTab(btn.dataset.a);
     });
@@ -222,7 +222,7 @@ window.FloripaVelo.App = {
     if (!config) return;
 
     try {
-      await this.refreshData(false);
+      await this.refreshData(!!forceGarmin);
 
       if (!window.FloripaVelo.State.schedule.length && window.FloripaVelo.State.weather) {
         window.FloripaVelo.Views.Week.suggestAgain();
@@ -244,12 +244,13 @@ window.FloripaVelo.App = {
 
   // Ponto de entrada global
   start() {
+    const justUnlocked = window.FloripaVelo.Garmin && window.FloripaVelo.Garmin.tryUnlockFromUrl();
     if (!window.FloripaVelo.State.config) {
       window.FloripaVelo.Views.Onboarding.render();
       window.FloripaVelo.Utils.$('#onb').hidden = false;
     } else {
       window.FloripaVelo.Utils.$('#onb').hidden = true;
-      this.init();
+      this.init(justUnlocked);
     }
   }
 };

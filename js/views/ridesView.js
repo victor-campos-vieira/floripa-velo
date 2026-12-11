@@ -60,10 +60,33 @@ window.FloripaVelo.Views.Rides = {
     }
   },
 
+  async unlockDirect() {
+    const input = window.FloripaVelo.Utils.$('#rGarminPin');
+    const msgEl = window.FloripaVelo.Utils.$('#rGarminMsg');
+    const pin = input ? input.value.trim() : '';
+    if (!pin) {
+      if (msgEl) msgEl.textContent = 'Digite seu PIN de acesso.';
+      return;
+    }
+
+    try {
+      if (msgEl) msgEl.textContent = 'Conectando seu Garmin e puxando seus pedais…';
+      await window.FloripaVelo.Garmin.unlockWithPin(pin);
+      this.selectedRideIdx = 0;
+      this.showTechDetails = false;
+      this.destroyMap();
+      window.FloripaVelo.App.renderAll();
+      setTimeout(() => this.ensureMapAndTracks(), 60);
+    } catch (e) {
+      if (msgEl) msgEl.textContent = `Não foi possível conectar: ${e.message}`;
+    }
+  },
+
   async syncNow() {
     const btn = window.FloripaVelo.Utils.$('#btn-sync-garmin');
     if (btn) btn.textContent = 'Sincronizando…';
     await window.FloripaVelo.Garmin.sync(true);
+    if (btn) btn.textContent = 'Sincronizar';
     this.selectedRideIdx = 0;
     window.FloripaVelo.App.renderAll();
     setTimeout(() => this.ensureMapAndTracks(), 60);
@@ -196,48 +219,73 @@ window.FloripaVelo.Views.Rides = {
     const isConnected = Garmin.isConfigured();
     const isPreview = Garmin.isPreview();
 
-    // Estado desconectado: limpa mapa e mostra tela enxuta de conexão
+    // Estado sem dados locais: ou está sincronizando agora, ou aguardando PIN de desbloqueio (1x por aparelho)
     if (!data) {
       this.destroyMap();
+      if (isConnected) {
+        el.innerHTML = `
+          <div class="top-bar">
+            <div>
+              <h1>Meus <b>Pedais</b></h1>
+              <div class="sub">Garmin conectado · buscando seus pedais…</div>
+            </div>
+            <button type="button" class="btn sm" onclick="window.FloripaVelo.Views.Settings.open()">Ajustes</button>
+          </div>
+          <div class="card" style="margin-top:12px">
+            <div class="lbl">${Garmin.lastError ? 'Falha ao sincronizar' : 'Sincronizando Garmin'}</div>
+            <div class="sub">${Garmin.lastError ? esc(Garmin.lastError) : 'Baixando seus pedais e cruzando com o vento real de Floripa…'}</div>
+            <div class="f" style="margin-top:12px">
+              <button type="button" id="btn-sync-garmin" class="btn p" onclick="window.FloripaVelo.Views.Rides.syncNow()">
+                Sincronizar Agora
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
       el.innerHTML = `
         <div class="top-bar">
           <div>
             <h1>Meus <b>Pedais</b></h1>
-            <div class="sub">Conecte seu Garmin para traduzir cada pedal em evolução real.</div>
+            <div class="sub">Servidor Garmin já configurado · digite seu PIN uma única vez.</div>
           </div>
           <button type="button" class="btn sm" onclick="window.FloripaVelo.Views.Settings.open()">Ajustes</button>
         </div>
 
         <div class="hero" style="margin-top:12px">
-          <div class="lbl">Pós-Pedal Inteligente · Garmin</div>
-          <div style="font:900 ultra-condensed 42px var(--fam);line-height:0.92;text-transform:uppercase;color:var(--volt);margin-top:4px">
-            Seus pedais<br>sem planilha fria
+          <div class="lbl">Acesso Pessoal · Garmin</div>
+          <div style="font:900 ultra-condensed 40px var(--fam);line-height:0.94;text-transform:uppercase;color:var(--volt);margin-top:4px">
+            Desbloquear<br>seus pedais
           </div>
-          <div class="sub" style="color:#C8C6BE;margin-top:10px;line-height:1.45">
-            Ao conectar seu Garmin (via Intervals.icu gratuito), o app traduz automaticamente o que aconteceu de verdade em cada saída:
+          <div class="sub" style="color:#C8C6BE;margin-top:8px;line-height:1.45">
+            Digite seu PIN apenas uma vez neste aparelho para manter seus pedais sincronizados automaticamente.
           </div>
-          <div class="garmin-feats">
-            <div><b>Vento real descontado</b> · quanto o vento de Floripa segurou sua média</div>
-            <div><b>Ritmo do coração traduzido</b> · se você construiu base leve ou forçou demais</div>
-            <div><b>Mapa vivo das suas rotas</b> · só os caminhos reais onde você pedalou, acendendo em neon</div>
-            <div><b>Evolução silenciosa</b> · compara trechos que você repete e calibra sua Meia-Volta</div>
-          </div>
-          <div class="f" style="margin-top:16px">
-            <button type="button" class="btn p full" onclick="window.FloripaVelo.Views.Settings.open()">
-              Conectar Garmin em Ajustes
-            </button>
-            <button type="button" class="btn full" style="background:#1C1C1C;color:#FFF;border-color:#444"
-                    onclick="window.FloripaVelo.Views.Rides.enablePreview(true)">
-              Ver Exemplo (Pedal 40 km)
+          <div class="f" style="margin-top:14px">
+            <input id="rGarminPin" type="password" inputmode="numeric" autocomplete="one-time-code"
+                   placeholder="Seu PIN"
+                   style="flex:1;background:#161616;color:#FFF;border-color:#444"
+                   onkeydown="if(event.key==='Enter'){window.FloripaVelo.Views.Rides.unlockDirect()}">
+            <button type="button" class="btn p" onclick="window.FloripaVelo.Views.Rides.unlockDirect()">
+              Desbloquear
             </button>
           </div>
+          <div class="sub" id="rGarminMsg" style="color:var(--volt);margin-top:8px;font-weight:700"></div>
         </div>
 
         <div class="card">
-          <div class="lbl">Como ligar em 5 minutos (100% grátis)</div>
-          <div class="pt"><b>1. Intervals.icu</b><div class="sub">Crie conta grátis em intervals.icu, conecte seu Garmin Connect e copie sua API Key em Developer Settings.</div></div>
-          <div class="pt"><b>2. Cloudflare Worker</b><div class="sub">Suba o arquivo <code>worker/index.js</code> na Cloudflare grátis com <code>INTERVALS_API_KEY</code> e seu <code>APP_PIN</code>.</div></div>
-          <div class="pt"><b>3. Colar em Ajustes</b><div class="sub">Cole a URL do Worker + PIN em <b>Ajustes</b> e toque em Testar e Sincronizar.</div></div>
+          <div class="lbl">O que você vê aqui</div>
+          <div class="garmin-feats" style="color:var(--ink);margin-top:6px">
+            <div><b>Vento real descontado</b> · quanto o vento segurou sua média</div>
+            <div><b>Esforço traduzido</b> · base leve, empolgado ou no limite</div>
+            <div><b>Mapa vivo das suas rotas</b> · só os caminhos reais onde você pedalou</div>
+            <div><b>Antes × Hoje</b> · compara trechos que você repete na Ilha</div>
+          </div>
+          <div style="margin-top:12px">
+            <button type="button" class="btn sm" onclick="window.FloripaVelo.Views.Rides.enablePreview(true)">
+              Ver Exemplo (40 km)
+            </button>
+          </div>
         </div>
       `;
       return;
@@ -252,7 +300,7 @@ window.FloripaVelo.Views.Rides = {
             <div class="sub" id="rides-subtitle"></div>
           </div>
           <div style="display:flex;gap:6px">
-            ${isConnected ? `<button type="button" id="btn-sync-garmin" class="btn k sm" onclick="window.FloripaVelo.Views.Rides.syncNow()">Sincronizar</button>` : ''}
+            <button type="button" id="btn-sync-garmin" class="btn k sm" ${isConnected ? '' : 'hidden'} onclick="window.FloripaVelo.Views.Rides.syncNow()">Sincronizar</button>
             <button type="button" class="btn sm" onclick="window.FloripaVelo.Views.Settings.open()">Ajustes</button>
           </div>
         </div>
@@ -283,6 +331,8 @@ window.FloripaVelo.Views.Rides = {
     this.renderContent();
     if (this.map) {
       this.drawMapTracks();
+    } else if (!el.hidden) {
+      setTimeout(() => this.ensureMapAndTracks(), 60);
     }
   },
 
@@ -295,6 +345,9 @@ window.FloripaVelo.Views.Rides = {
     if (!data) return;
 
     const isPreview = Garmin.isPreview();
+    const isConnected = Garmin.isConfigured();
+    const syncBtn = Utils.$('#btn-sync-garmin');
+    if (syncBtn) syncBtn.hidden = !isConnected;
     const subEl = Utils.$('#rides-subtitle');
     if (subEl) {
       subEl.textContent = isPreview
@@ -348,19 +401,27 @@ window.FloripaVelo.Views.Rides = {
         ? `Vento de ${ride.weather.maxWind} km/h (${ride.weather.dirShort}) ajudou na média · sem vento equivale a <b>${ride.adjSpeed} km/h</b>.`
         : `Vento leve (${ride.weather.wind} km/h) · média de <b>${ride.avgSpeed} km/h</b> reflete fielmente seu ritmo.`;
 
+    const aboveEasyPct = Math.min(100, (ride.effort.modPct || 0) + (ride.effort.fortePct || 0));
     const heartTranslation = badgeClass === 'na_paz'
       ? `<b>${ride.effort.levePct}% em ritmo leve</b> (${ride.avgHr ? ride.avgHr + ' bpm médios' : 'base aeróbica'}) · esforço ideal para construir fôlego sem esgotar.`
       : badgeClass === 'empolgou'
-        ? `<b>${ride.effort.fortePct}% no forte</b> (${ride.avgHr ? ride.avgHr + ' bpm' : ''}) · ritmo acima da base leve; no próximo pedal vale soltar a marcha.`
+        ? (ride.effort.fortePct >= 15
+            ? `<b>${ride.effort.fortePct}% no forte</b> (${ride.avgHr ? ride.avgHr + ' bpm' : ''}) · ritmo acima da base leve; no próximo pedal vale soltar a marcha.`
+            : `<b>${aboveEasyPct}% acima da zona leve</b> (${ride.effort.modPct}% moderado${ride.avgHr ? ` · ${ride.avgHr} bpm` : ''}) · ritmo animado; no próximo vale segurar um pouco mais na base.`)
         : `<b>${ride.effort.fortePct}% no limite</b> (${ride.avgHr ? ride.avgHr + ' bpm' : ''}) · esforço pesado; dê folga ou faça um giro bem solto.`;
 
+    const driftTxt = ride.cardiacDrift != null
+      ? (ride.cardiacDrift > 0 ? `+${ride.cardiacDrift}%` : `${ride.cardiacDrift}%`)
+      : '';
     const energyTranslation = ride.cardiacDrift == null
       ? `Pedal abaixo de 40 min — análise de queda de fôlego (deriva) entra em pedais mais longos.`
-      : ride.cardiacDrift <= 5
-        ? `<b>Terminou inteiro (+${ride.cardiacDrift}% deriva)</b> · seu corpo aguentou a distância com folga do início ao fim.`
-        : ride.cardiacDrift <= 8.5
-          ? `<b>Cansaço moderado no final (+${ride.cardiacDrift}% deriva)</b> · normal em pedais mais longos; mantenha água e ritmo calmo no início.`
-          : `<b>Cansaço cobrou na 2ª metade (+${ride.cardiacDrift}% deriva)</b> · sinal de saída forte demais ou pouca água/carbo após a 1ª hora.`;
+      : ride.cardiacDrift <= 0
+        ? `<b>Terminou ainda mais inteiro (${driftTxt} deriva)</b> · segurou o ritmo até o fim sem o coração disparar.`
+        : ride.cardiacDrift <= 5
+          ? `<b>Terminou inteiro (${driftTxt} deriva)</b> · seu corpo aguentou a distância com folga do início ao fim.`
+          : ride.cardiacDrift <= 8.5
+            ? `<b>Cansaço moderado no final (${driftTxt} deriva)</b> · normal em pedais mais longos; mantenha água e ritmo calmo no início.`
+            : `<b>Cansaço cobrou na 2ª metade (${driftTxt} deriva)</b> · sinal de saída forte demais ou pouca água/carbo após a 1ª hora.`;
 
     // 1. HERO TRADUZIDO + SELETOR DE PEDAIS + DETALHES TÉCNICOS OPCIONAIS
     if (heroSlot) {

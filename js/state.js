@@ -35,11 +35,15 @@ window.FloripaVelo.State = (() => {
   const config = loadItem(STORAGE_KEYS.CONFIG, null);
   let destinations = loadItem(STORAGE_KEYS.DESTINATIONS, []);
   let schedule = loadItem(STORAGE_KEYS.SCHEDULE, []);
+  const defaultWorkerUrl = window.FloripaVelo.Config.DEFAULT_GARMIN_WORKER_URL || '';
   const garminConfig = loadItem(STORAGE_KEYS.GARMIN_CFG, {
-    workerUrl: '',
+    workerUrl: defaultWorkerUrl,
     pin: '',
     previewMode: false
   });
+  if (!garminConfig.workerUrl && defaultWorkerUrl) {
+    garminConfig.workerUrl = defaultWorkerUrl;
+  }
   const garminData = loadItem(STORAGE_KEYS.GARMIN_DATA, null);
 
   // Filtra itens agendados no passado
